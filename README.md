@@ -1,23 +1,7 @@
-# Monolith Studio — Living Studio AI
+# Monolith Studio
 
-M0 / Rainlight Lodge · personal, local-first project coordination prototype.
+Personal, local-only AI workforce coordination application. Star Office UI is the approved visual direction; actual runtime visual acceptance remains pending.
 
-## Run
+## Current development candidate: M1 Functional Living Studio
 
-Open `index.html` in a modern desktop browser. For reliable origin-scoped storage and clipboard access, run `python -m http.server 8765 --bind 127.0.0.1` in this directory and open http://127.0.0.1:8765. Python is optional; no npm, API keys, hosting, or model calls are required.
-
-Demo starts with fictional tasks. Click Art, prepare a prompt, mark it submitted, record delivery. Do the same for the already-submitted Audio task, then select Lead Developer to record integrations. QA becomes ready when both dependencies are integrated. Director can approve the sample Gameplay delivery, and Lead Developer can record integration. These are local records, never GitHub mutations or proof of active ChatGPT work.
-
-Switch to live for a separate empty workspace configured for the public STICKMAN: VANCOUVER repository. Sync GitHub retrieves issues and PR summaries via the public REST API. Select a department, assign an issue, configure an existing conversation URL, prepare/copy the prompt, submit it manually and record the handoff. Add a separate project via + Project. Each project has independent settings, tasks, snapshots and history. Fixed eight-room capacity in M0. No conversation URLs are supplied. Public GitHub rate limits apply; sync is manual, not background, and only up to 500 records. Errors retain prior snapshots. No private repo authentication or automatic state inference yet. A snapshot older than one hour is labeled stale when the view is rendered. LocalStorage is not backed up and may be cleared by the browser; do not treat it as authoritative evidence. Do not store credentials.
-
-## Art and licensing
-
-The built-in canvas art is original procedural prototype art, not comparable yet to the finished Star Office UI scene. Optional local demonstration background: obtain `frontend/office_bg.webp` from https://github.com/ringhyacinth/Star-Office-UI and select it in demo mode only. No upstream assets are distributed, no remote art is fetched, and original fallback is available. The preview stretches the reference to the scene dimensions and overlays original avatars; it is not a full renderer port. Star Office UI credits: Ring Hyacinth & Simon Lee. Its code is MIT; art is restricted to noncommercial learning/demonstration/idea sharing. Guest sprites are LimeZu's Animated Mini Characters 2 (Platformer) [FREE] and need separate licence verification before use. StarNet (Andrew Sims) code is MIT; name, artwork and sprites excluded. No upstream code copied into M0; no runtime dependencies. See https://github.com/ringhyacinth/Star-Office-UI/blob/master/LICENSE and https://github.com/androoAGI/starnet/blob/feat/harness-backend/LICENSE and its README/NOTICE.
-
-## Architecture and bounded roadmap
-
-M0: static HTML/CSS/Canvas and localStorage; separate render, scheduling, manual handoff and GitHub snapshot logic (currently one file for portability). M1: local Python standard-library HTTP server bound to loopback, SQLite with migrations, project-scoped identities, append-only evidence/event ledger, dependency graph validation, durable backups; read-only GitHub adapter with pagination, ETags, issue/PR/branch/commit/contract reconciliation, optional scoped GitHub credentials outside the frontend. GitHub facts, director statements, inferences and stale/unknown observations remain distinct. Actual chat activity is never inferred from animation. M2: pilot adapter for task IDs, role mappings, delivery manifest, test/review/integration/creative acceptance stages; explicit director approval and lead integration, configurable departments, better prioritization, revision and blocker context. M3: Star Office UI rendering spike with pinned audited code, local demonstration art and separate original production scene/sprites, departmental furniture and movement. Compare visual quality before choosing renderer. M4: explicitly allowlisted local build commands, captured logs/exit codes and one-click playtest; no arbitrary commands from repository content. No game repository writes without explicit authorization.
-
-## Validation
-
-Chromium tests using injected HTML and mocked localStorage and GitHub fetch passed demo separation, dependency gating, manual submission, delivery, integration, director approval, simulated persistence, issue import, and error retention. Browser direct navigation was blocked by the execution environment, so real localStorage, network transport and clipboard must be validated on the Director's computer. GitHub connector independently verified both repositories and read pilot issues. No paid services required.
+See [pilot/README.md](pilot/README.md) for launch instructions, real pilot evidence, SQLite coordination engine and limits. [Reporting protocol](pilot/PROTOCOL.md), [Lead Developer handoff](pilot/HANDOFF-LEAD.md), [visual pipeline](pilot/ART-PIPELINE.md). M0 root index.html is a rejected visual prototype retained only as development history. No upstream restricted artwork is bundled. No changes to STICKMAN: VANCOUVER.

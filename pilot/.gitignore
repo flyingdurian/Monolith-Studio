@@ -1,0 +1,6 @@
+.star-office-ui/
+.venv/
+local-data/
+__pycache__/
+*.pyc
+.env

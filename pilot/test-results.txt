@@ -1,0 +1,13 @@
+test_dependencies (test_engine.Test.test_dependencies) ... ok
+test_http (test_engine.Test.test_http) ... ok
+test_no_skip (test_engine.Test.test_no_skip) ... ok
+test_persist (test_engine.Test.test_persist) ... ok
+test_project_isolation (test_engine.Test.test_project_isolation) ... ok
+test_projection (test_engine.Test.test_projection) ... ok
+test_report (test_engine.Test.test_report) ... ok
+test_sync_failure_preserves (test_engine.Test.test_sync_failure_preserves) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.054s
+
+OK
