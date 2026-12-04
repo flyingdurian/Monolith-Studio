@@ -20,3 +20,13 @@ assert.equal(M.cycle(['director','lead','kapi'],'kapi',1),'director');
 assert.equal(M.cycle(['director','lead','kapi'],'director',-1),'kapi');
 assert.equal(M.cycle(['director','lead','kapi'],null,1),'director');
 console.log('Alpha-aware selection, foreground occlusion and independent actor cycling passed');
+
+const continuous=M.create(a,g);let clock=0;
+for(let i=0;i<4;i++){clock+=250;M.step(a,g,continuous,'working',250,clock)}
+const initialWalkClock=continuous.clipStart;
+M.step(a,g,continuous,'working',250,clock+=250);
+assert.equal(continuous.clipStart,initialWalkClock);assert.equal(continuous.walkDistance,125);
+continuous.clipName='walk';
+assert.equal(M.clipTime({stride:100,frames:[{ms:200},{ms:200}]},continuous,clock),500);
+M.step(a,g,continuous,'idle',250,clock+=250);assert.equal(continuous.clipStart,initialWalkClock);assert.equal(continuous.walkDistance,150);
+console.log('Continuous waypoint gait clock, mid-route retarget and distance-calibrated cycle passed');

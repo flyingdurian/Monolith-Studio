@@ -50,6 +50,7 @@ class ScenePack:
             for name,c in clips.items():
                 need(isinstance(name,str) and ID.fullmatch(name) and c.get('asset') in lookup,'clip name/asset');aw,ah=lookup[c['asset']]['size'];frames=c.get('frames');need(isinstance(frames,list) and 1<=len(frames)<=120,'clip frames')
                 need(type(c.get('loop',True))==bool,'clip loop')
+                if 'stride' in c:need(name=='walk' and c.get('loop',True) and num(c['stride']) and 1<=c['stride']<=2048,'stride requires looping walk clip, 1..2048 native scene pixels')
                 for f in frames:
                     need(rect(f.get('rect'),aw,ah) and type(f.get('ms'))==int and 16<=f['ms']<=10000,'frame rect/duration');anchor=f.get('anchor',a['anchor']);need(pair(anchor) and 0<=anchor[0]<=f['rect'][2] and 0<=anchor[1]<=f['rect'][3],'anchor outside frame')
             if 'home' in a or 'destinations' in a:

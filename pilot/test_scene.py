@@ -28,6 +28,10 @@ class SceneTests(unittest.TestCase):
  def write(self): (self.root/'scene.json').write_text(json.dumps(self.m))
  def test_native_size_and_variable_frame(self):
   s=ScenePack(self.root);self.assertEqual(s.public['size'],[1600,900]);self.assertEqual(s.public['actors'][0]['clips']['idle']['frames'][0]['rect'],[0,0,128,128]);self.assertEqual(s.project,'flyingdurian/Monolith-Studio');self.assertNotIn('path',s.public['assets'][0]);self.assertEqual(len(s.files),3)
+ def test_walk_stride(self):
+  a=self.m['actors'][0];a['clips']['walk']={**a['clips']['idle'],'stride':80};self.write();self.assertEqual(ScenePack(self.root).public['actors'][0]['clips']['walk']['stride'],80)
+  a['clips']['walk']['stride']=0;self.write();self.assertRaises(ValueError,ScenePack,self.root)
+  a['clips']['walk']['stride']=80;a['clips']['walk']['loop']=False;self.write();self.assertRaises(ValueError,ScenePack,self.root)
  def test_hash(self):
   self.m['assets'][0]['sha256']='0'*64;self.write();self.assertRaises(ValueError,ScenePack,self.root)
  def test_path_escape(self):
