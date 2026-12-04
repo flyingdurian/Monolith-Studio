@@ -1,8 +1,8 @@
 {
   "repo": "flyingdurian/stickman-vancouver",
   "name": "STICKMAN: VANCOUVER",
-  "captured": "2026-12-04T17:42:00Z",
-  "source": "GitHub connector retrieval; curated snapshot, not live connection",
+  "captured": "2026-12-04T18:03:00Z",
+  "source": "GitHub connector: issues #46 #47 #33, PR #48 #50 #40 and associated comments; curated baseline, not live telemetry.",
   "roles": {
     "lead": "Lead Developer",
     "art": "Art Director",
@@ -19,22 +19,42 @@
       "issue": 46,
       "role": "lead",
       "title": "Physics feel acceptance",
-      "state": "unknown",
+      "state": "delivered",
       "deps": [],
-      "note": "Corrective branch 9041e517; latest CI passed, exact new director package not confirmed. Reconcile before activation.",
+      "note": "0.6C exact delivered candidate; director rejected, QA HOLD. Next: review/integrate ART-005 and investigate exit-associated secondary damage P0; no new build confirmed. Lead already assigned; reconcile before sending a duplicate prompt.",
       "refs": [
-        "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47389018069"
-      ]
+        "https://github.com/flyingdurian/stickman-vancouver/pull/48",
+        "https://github.com/flyingdurian/stickman-vancouver/issues/46#issuecomment-7419579041"
+      ],
+      "dimensions": {
+        "assignment": "delivered",
+        "validation_outcome": "partial",
+        "integration": "partial",
+        "release_gate": "hold",
+        "creative_acceptance": "rejected",
+        "readiness": "await_review"
+      }
     },
     {
       "id": "ART-005",
       "issue": 47,
       "role": "art",
       "title": "Authored stickman motion and strike timing",
-      "state": "ready",
+      "state": "delivered",
       "deps": [],
-      "note": "New bounded motion assignment; no delivery identified. Confirm existing chat has not already started.",
-      "refs": []
+      "note": "PR #50 commit d21c1befc75cc5bec7937eacf60605d7059b93c3: 8 clips, 262 poses, 277 offline checks reported passed. Godot runtime import/contact integration pending. Do not reactivate.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/50",
+        "https://github.com/flyingdurian/stickman-vancouver/issues/47#issuecomment-7419715393"
+      ],
+      "dimensions": {
+        "assignment": "delivered",
+        "validation_outcome": "pass",
+        "integration": "not_integrated",
+        "release_gate": "not_applicable",
+        "creative_acceptance": "not_applicable",
+        "readiness": "await_review"
+      }
     },
     {
       "id": "AUDIO-004",
@@ -46,7 +66,15 @@
       "note": "PR #41 submitted; no new assignment requested by lead. Full bank acceptance unconfirmed.",
       "refs": [
         "https://github.com/flyingdurian/stickman-vancouver/pull/41"
-      ]
+      ],
+      "dimensions": {
+        "assignment": "delivered",
+        "validation_outcome": "unknown",
+        "integration": "unknown",
+        "release_gate": "not_applicable",
+        "creative_acceptance": "not_applicable",
+        "readiness": "no_action"
+      }
     },
     {
       "id": "SIM-004",
@@ -58,22 +86,37 @@
       "note": "PR #38 submitted; engine-neutral data, not runtime validation.",
       "refs": [
         "https://github.com/flyingdurian/stickman-vancouver/pull/38"
-      ]
+      ],
+      "dimensions": {
+        "assignment": "delivered",
+        "validation_outcome": "unknown",
+        "integration": "unknown",
+        "release_gate": "not_applicable",
+        "creative_acceptance": "not_applicable",
+        "readiness": "no_action"
+      }
     },
     {
       "id": "QA-004",
       "issue": 33,
       "role": "qa",
       "title": "Independent candidate gate",
-      "state": "blocked",
-      "deps": [
-        "ENGINE-008@delivered"
-      ],
-      "note": "0.6B HOLD; parked entry/exit destroys car 2/2; intermittent WAV shutdown leak. Next exact candidate required; dependency is a conservative local proposal.",
+      "state": "delivered",
+      "deps": [],
+      "note": "Independent 0.6C review completed (PR #40 report e07d6026). New P0: exit after collision secondary damage 3/3; HOLD. Await different exact candidate; no duplicate activation.",
       "refs": [
         "https://github.com/flyingdurian/stickman-vancouver/pull/40",
-        "https://github.com/flyingdurian/stickman-vancouver/issues/33#issuecomment-7419026096"
-      ]
+        "https://github.com/flyingdurian/stickman-vancouver/issues/33#issuecomment-7419578212"
+      ],
+      "dimensions": {
+        "assignment": "completed",
+        "validation_outcome": "fail",
+        "integration": "not_applicable",
+        "release_gate": "hold",
+        "creative_acceptance": "not_applicable",
+        "readiness": "await_delivery"
+      },
+      "candidate_dependency": "1c21a3564a7a11708a61e6f909f34f3fa3c75314757b0f094f3c514b8fa04a5e"
     },
     {
       "id": "WORLD-001",
@@ -85,7 +128,15 @@
       "note": "PR #36 partial synthetic sector; real municipal API DNS failed. No new production requested.",
       "refs": [
         "https://github.com/flyingdurian/stickman-vancouver/pull/36"
-      ]
+      ],
+      "dimensions": {
+        "assignment": "blocked",
+        "validation_outcome": "unknown",
+        "integration": "unknown",
+        "release_gate": "not_applicable",
+        "creative_acceptance": "not_applicable",
+        "readiness": "await_dependency"
+      }
     },
     {
       "id": "GAMEPLAY-001",
@@ -97,10 +148,18 @@
       "note": "PR #37 submitted. No new production requested.",
       "refs": [
         "https://github.com/flyingdurian/stickman-vancouver/pull/37"
-      ]
+      ],
+      "dimensions": {
+        "assignment": "delivered",
+        "validation_outcome": "unknown",
+        "integration": "unknown",
+        "release_gate": "not_applicable",
+        "creative_acceptance": "not_applicable",
+        "readiness": "no_action"
+      }
     }
   ],
-  "build": "0.6B Windows package reported delivered and played; rejected, HOLD. 0.6C latest observed CI succeeded, package/QA/creative acceptance not confirmed.",
+  "build": "0.6C delivered; independent QA completed, release HOLD, creative rejection. No later exact candidate confirmed.",
   "rules": "Read AGENTS.md, docs/PRODUCT.md, contracts/interfaces.md and contracts/asset_requests.json; own role paths only; lead owns integration; no self-merge or creative acceptance.",
   "records": [
     {
@@ -282,6 +341,83 @@
       "updated": null,
       "merged": null,
       "body": "Observed workflow conclusion from GitHub connector."
+    },
+    {
+      "key": "pr:48",
+      "kind": "pr",
+      "title": "[ENGINE-008] deliver 0.6C Physics Feel corrective native checkpoint",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/48",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Exact candidate delivered; draft unmerged; CI success; creative rejection and independent HOLD recorded.",
+      "head_sha": null
+    },
+    {
+      "key": "pr:50",
+      "kind": "pr",
+      "title": "[ART-005] deliver authored stickman motion and contact timing",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/50",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Eight clips, 262 poses, 277 offline checks, runtime integration pending.",
+      "head_sha": "d21c1befc75cc5bec7937eacf60605d7059b93c3"
+    },
+    {
+      "key": "comment:7419480043",
+      "kind": "comment",
+      "title": "Curated repository comment",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/46#issuecomment-7419480043",
+      "state": "observed",
+      "updated": null,
+      "merged": null,
+      "body": "Creative acceptance rejected for 0.6C; preserve immutable HOLD."
+    },
+    {
+      "key": "comment:7419578212",
+      "kind": "comment",
+      "title": "Curated repository comment",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/33#issuecomment-7419578212",
+      "state": "observed",
+      "updated": null,
+      "merged": null,
+      "body": "Independent QA-004 0.6C review completed; P0 QA004-06C-V01; 3/3 exit-associated secondary vehicle damage; HOLD."
+    },
+    {
+      "key": "comment:7419715393",
+      "kind": "comment",
+      "title": "Curated repository comment",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/47#issuecomment-7419715393",
+      "state": "observed",
+      "updated": null,
+      "merged": null,
+      "body": "ART-005 delivered through PR #50; 277 offline checks passed, runtime integration pending."
+    }
+  ],
+  "baseline_revision": "m1.1-06c-review",
+  "candidate_history": [
+    {
+      "id": "1c21a3564a7a11708a61e6f909f34f3fa3c75314757b0f094f3c514b8fa04a5e",
+      "candidate": {
+        "version": "0.6C",
+        "source_commit": "9041e5175637e07454437a224a48e655cf096c94",
+        "packages": [
+          {
+            "identity": "STICKMAN_VANCOUVER_06C_Windows.zip",
+            "sha256": "70145ee3189e16f140ddbc5a5034ba191171589886fa4fb050b42aac469a5317"
+          },
+          {
+            "identity": "STICKMAN_VANCOUVER_06C_QA_INTERNAL.zip",
+            "sha256": "028f2a1fcd263fae0874d45fa524bc3acc2b0b305cc7328a876a6b86fa1579e8"
+          }
+        ]
+      },
+      "delivery_confirmed": true,
+      "qa_reviewed": true,
+      "release_gate": "hold",
+      "creative_acceptance": "rejected",
+      "note": "GitHub recorded package hashes, not independently downloaded by Monolith. QA report e07d60265143202ea101bceb5c6ce3b94367d2cd; P0 QA004-06C-V01. Director rejection recorded in issue #46."
     }
   ]
 }

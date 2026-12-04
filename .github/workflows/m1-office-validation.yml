@@ -1,4 +1,4 @@
-name: M1 local office validation
+name: M1.1 integrated office validation
 on:
   workflow_dispatch:
   push:
@@ -16,29 +16,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install pinned upstream locally for ephemeral demonstration
+      - name: Install pinned upstream for ephemeral noncommercial demonstration
         working-directory: pilot
         run: |
           python -m venv .venv
           .venv/bin/python -c 'from launch import install; install()'
           .venv/bin/python -m pip install playwright
           .venv/bin/python -m playwright install --with-deps chromium
-      - name: Test SQLite, real GitHub sync and original office in Chromium
+      - name: Validate engine, real polling, office positioning and screenshots
         working-directory: pilot
         run: |
-          .venv/bin/python -m unittest -v test_engine
+          .venv/bin/python -m unittest -v test_engine test_m11
           .venv/bin/python launch.py --no-browser > /tmp/monolith-server.log 2>&1 &
           PID=$!
-          trap 'kill "$PID" || true; tail -50 /tmp/monolith-server.log' EXIT
+          trap 'kill "$PID" || true; tail -30 /tmp/monolith-server.log' EXIT
           .venv/bin/python - <<'PY'
-          import json, time, urllib.request
+          import json,time,urllib.request
           from playwright.sync_api import sync_playwright
           base='http://127.0.0.1:19001'
           for _ in range(30):
               try:
-                  m=json.load(urllib.request.urlopen(base+'/api/view',timeout=2)); break
-              except OSError: time.sleep(1)
-          else: raise RuntimeError('Local application did not boot')
+                  m=json.load(urllib.request.urlopen(base+'/api/view',timeout=2));break
+              except OSError:time.sleep(1)
+          else:raise RuntimeError('Application did not boot')
           assert m['office']
           with sync_playwright() as p:
               b=p.chromium.launch(headless=True)
@@ -46,16 +46,52 @@ jobs:
               page.goto(base)
               page.frame_locator('iframe').locator('canvas').wait_for(timeout=60000)
               page.wait_for_timeout(6000)
-              frame=page.frames[1]
-              print('Original office canvas:',frame.locator('canvas').first.bounding_box())
-              assert frame.locator('canvas').first.is_visible()
-              # Screenshot stays on ephemeral runner; no restricted assets or screenshots are uploaded.
-              page.screenshot(path='/tmp/office-validation.png')
+              canvas=page.frame_locator('iframe').locator('canvas').first
+              wrap=page.locator('#officeWrap').bounding_box()
+              box=canvas.bounding_box()
+              print('Desk open canvas',box,'office bounds',wrap)
+              assert box['x'] >= wrap['x']-2 and box['x']+box['width']<=wrap['x']+wrap['width']+2
+              page.screenshot(path='/tmp/monolith-desk.png')
+              page.locator('#toggle').click()
+              page.wait_for_timeout(1000)
+              wrap=page.locator('#officeWrap').bounding_box();box=canvas.bounding_box()
+              print('Desk closed canvas',box,'office bounds',wrap)
+              assert box['x']>=wrap['x']-2 and box['x']+box['width']<=wrap['x']+wrap['width']+2
+              page.screenshot(path='/tmp/monolith-office.png')
+              page.locator('#toggle').click()
+              page.wait_for_function("document.querySelector('#fresh').innerText.includes('Last local GitHub sync:')",timeout=120000)
+              print('Actual background sync succeeded')
               page.get_by_role('button',name='Art Director',exact=True).click()
-              page.get_by_role('button',name='Prepare prompt',exact=True).click()
-              assert 'ART-005' in page.locator('#tasks pre').inner_text()
-              page.get_by_role('button',name='Sync GitHub',exact=True).click()
-              page.wait_for_function("document.querySelector('#fresh').innerText.includes('Last local GitHub sync:')",timeout=90000)
-              print('Actual GitHub sync succeeded.')
+              assert 'ART-005' in page.locator('#tasks').inner_text()
+              assert page.get_by_role('button',name='Prepare prompt',exact=True).is_disabled()
+              page.get_by_role('button',name='QA Engineer',exact=True).click()
+              assert 'completed' in page.locator('#tasks').inner_text()
+              assert page.get_by_role('button',name='Prepare prompt',exact=True).is_disabled()
               b.close()
           PY
+      - name: Encrypt review screenshots before artifact upload
+        if: success()
+        run: |
+          mkdir -p /tmp/review
+          cat > /tmp/public.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1Qdy7dnlZkfYN2yevuk0
+          tEHZoCAzXgGeikuCp0QgvcHdG2LlC6PjYgZwH0WNLnWR7I8UVXlxqqfKjjeGdt2j
+          s96FKJtNP0Y1tdbe7z4b1ouM0KkAm2IokgQcOg1F7k2IZykOGXsQtSqsfjwjdjwG
+          NMSNwQmJM2WUB0gES6qhPyREUPbvsCM02EpB0fLgEViTS/y4vHaV2qneCYO7ySAb
+          VccKvkqtWgQgQZ4YhQRHUWBtpLk9FpSzxcvJsa5Us64wGTCQfkeJd9hL9BxSSMMR
+          C46KdC6YIGfk2iaxJt5EzXiP4lVBciMH6v5Igx5wkaZrTY7Qsgme7974t3hkWr/3
+          PwIDAQAB
+          -----END PUBLIC KEY-----
+          PEM
+          openssl rand -hex 32 > /tmp/review-password
+          openssl pkeyutl -encrypt -pubin -inkey /tmp/public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in /tmp/review-password -out /tmp/review/key.enc
+          tar -C /tmp -czf /tmp/screens.tar.gz monolith-desk.png monolith-office.png
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/screens.tar.gz -out /tmp/review/screens.enc -pass file:/tmp/review-password
+          sha256sum /tmp/monolith-desk.png /tmp/monolith-office.png
+          rm -f /tmp/review-password /tmp/screens.tar.gz /tmp/monolith-desk.png /tmp/monolith-office.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-local-demonstration-review
+          path: /tmp/review/
+          retention-days: 1

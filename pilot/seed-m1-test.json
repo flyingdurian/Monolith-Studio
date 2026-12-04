@@ -1,0 +1,287 @@
+{
+  "repo": "flyingdurian/stickman-vancouver",
+  "name": "STICKMAN: VANCOUVER",
+  "captured": "2026-12-04T17:42:00Z",
+  "source": "GitHub connector retrieval; curated snapshot, not live connection",
+  "roles": {
+    "lead": "Lead Developer",
+    "art": "Art Director",
+    "audio": "Audio Engineer",
+    "sim": "Simulation Engineer",
+    "qa": "QA Engineer",
+    "world": "World Generation Engineer",
+    "gameplay": "Gameplay Systems Designer",
+    "director": "Creative Director"
+  },
+  "tasks": [
+    {
+      "id": "ENGINE-008",
+      "issue": 46,
+      "role": "lead",
+      "title": "Physics feel acceptance",
+      "state": "unknown",
+      "deps": [],
+      "note": "Corrective branch 9041e517; latest CI passed, exact new director package not confirmed. Reconcile before activation.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47389018069"
+      ]
+    },
+    {
+      "id": "ART-005",
+      "issue": 47,
+      "role": "art",
+      "title": "Authored stickman motion and strike timing",
+      "state": "ready",
+      "deps": [],
+      "note": "New bounded motion assignment; no delivery identified. Confirm existing chat has not already started.",
+      "refs": []
+    },
+    {
+      "id": "AUDIO-004",
+      "issue": 31,
+      "role": "audio",
+      "title": "Audible impact mix and destruction cues",
+      "state": "delivered",
+      "deps": [],
+      "note": "PR #41 submitted; no new assignment requested by lead. Full bank acceptance unconfirmed.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/41"
+      ]
+    },
+    {
+      "id": "SIM-004",
+      "issue": 32,
+      "role": "sim",
+      "title": "Retaliatory behaviour, encounters and speech",
+      "state": "delivered",
+      "deps": [],
+      "note": "PR #38 submitted; engine-neutral data, not runtime validation.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/38"
+      ]
+    },
+    {
+      "id": "QA-004",
+      "issue": 33,
+      "role": "qa",
+      "title": "Independent candidate gate",
+      "state": "blocked",
+      "deps": [
+        "ENGINE-008@delivered"
+      ],
+      "note": "0.6B HOLD; parked entry/exit destroys car 2/2; intermittent WAV shutdown leak. Next exact candidate required; dependency is a conservative local proposal.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/40",
+        "https://github.com/flyingdurian/stickman-vancouver/issues/33#issuecomment-7419026096"
+      ]
+    },
+    {
+      "id": "WORLD-001",
+      "issue": 34,
+      "role": "world",
+      "title": "Geospatial feasibility and sector schema",
+      "state": "blocked",
+      "deps": [],
+      "note": "PR #36 partial synthetic sector; real municipal API DNS failed. No new production requested.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/36"
+      ]
+    },
+    {
+      "id": "GAMEPLAY-001",
+      "issue": 35,
+      "role": "gameplay",
+      "title": "Loot and progression systems",
+      "state": "delivered",
+      "deps": [],
+      "note": "PR #37 submitted. No new production requested.",
+      "refs": [
+        "https://github.com/flyingdurian/stickman-vancouver/pull/37"
+      ]
+    }
+  ],
+  "build": "0.6B Windows package reported delivered and played; rejected, HOLD. 0.6C latest observed CI succeeded, package/QA/creative acceptance not confirmed.",
+  "rules": "Read AGENTS.md, docs/PRODUCT.md, contracts/interfaces.md and contracts/asset_requests.json; own role paths only; lead owns integration; no self-merge or creative acceptance.",
+  "records": [
+    {
+      "key": "issue:46",
+      "kind": "issue",
+      "title": "[ENGINE-008] Physics feel acceptance",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/46",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Corrective branch 9041e517; latest CI passed, exact new director package not confirmed. Reconcile before activation. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:47",
+      "kind": "issue",
+      "title": "[ART-005] Authored stickman motion and strike timing",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/47",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "New bounded motion assignment; no delivery identified. Confirm existing chat has not already started. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:31",
+      "kind": "issue",
+      "title": "[AUDIO-004] Audible impact mix and destruction cues",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/31",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "PR #41 submitted; no new assignment requested by lead. Full bank acceptance unconfirmed. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:32",
+      "kind": "issue",
+      "title": "[SIM-004] Retaliatory behaviour, encounters and speech",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/32",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "PR #38 submitted; engine-neutral data, not runtime validation. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:33",
+      "kind": "issue",
+      "title": "[QA-004] Independent candidate gate",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/33",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "0.6B HOLD; parked entry/exit destroys car 2/2; intermittent WAV shutdown leak. Next exact candidate required; dependency is a conservative local proposal. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:34",
+      "kind": "issue",
+      "title": "[WORLD-001] Geospatial feasibility and sector schema",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/34",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "PR #36 partial synthetic sector; real municipal API DNS failed. No new production requested. (curated summary, not full source text)"
+    },
+    {
+      "key": "issue:35",
+      "kind": "issue",
+      "title": "[GAMEPLAY-001] Loot and progression systems",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/issues/35",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "PR #37 submitted. No new production requested. (curated summary, not full source text)"
+    },
+    {
+      "key": "pr:45",
+      "kind": "pr",
+      "title": "ENGINE-007 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/45",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "0.6B draft; packages reported; 0.6B HOLD, Windows creative acceptance withheld. (curated summary)"
+    },
+    {
+      "key": "pr:42",
+      "kind": "pr",
+      "title": "ART-004 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/42",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "14 original GLBs, reported 954 checks; selected assets used in 0.6B. (curated summary)"
+    },
+    {
+      "key": "pr:41",
+      "kind": "pr",
+      "title": "AUDIO-004 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/41",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Audio bank and calibrated mix evidence submitted. (curated summary)"
+    },
+    {
+      "key": "pr:38",
+      "kind": "pr",
+      "title": "SIM-004 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/38",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Engine-neutral reference fixtures submitted. (curated summary)"
+    },
+    {
+      "key": "pr:40",
+      "kind": "pr",
+      "title": "QA-004 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/40",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Independent 0.6B review: parked entry/exit destroys car 2/2; intermittent shutdown leak; HOLD. (curated summary)"
+    },
+    {
+      "key": "pr:36",
+      "kind": "pr",
+      "title": "WORLD-001 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/36",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Partial synthetic-sector delivery; actual geospatial API inaccessible. (curated summary)"
+    },
+    {
+      "key": "pr:37",
+      "kind": "pr",
+      "title": "GAMEPLAY-001 delivery",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/pull/37",
+      "state": "open",
+      "updated": null,
+      "merged": null,
+      "body": "Engine-neutral loot catalog and progression submitted. (curated summary)"
+    },
+    {
+      "key": "ci:47388206431",
+      "kind": "ci",
+      "title": "GitHub Actions 47388206431",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47388206431",
+      "state": "failure",
+      "updated": null,
+      "merged": null,
+      "body": "Observed workflow conclusion from GitHub connector."
+    },
+    {
+      "key": "ci:47388394412",
+      "kind": "ci",
+      "title": "GitHub Actions 47388394412",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47388394412",
+      "state": "failure",
+      "updated": null,
+      "merged": null,
+      "body": "Observed workflow conclusion from GitHub connector."
+    },
+    {
+      "key": "ci:47389018069",
+      "kind": "ci",
+      "title": "GitHub Actions 47389018069",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47389018069",
+      "state": "success",
+      "updated": null,
+      "merged": null,
+      "body": "Observed workflow conclusion from GitHub connector."
+    },
+    {
+      "key": "ci:47383538586",
+      "kind": "ci",
+      "title": "GitHub Actions 47383538586",
+      "url": "https://github.com/flyingdurian/stickman-vancouver/actions/runs/47383538586",
+      "state": "success",
+      "updated": null,
+      "merged": null,
+      "body": "Observed workflow conclusion from GitHub connector."
+    }
+  ]
+}

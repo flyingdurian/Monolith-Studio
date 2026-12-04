@@ -1,6 +1,7 @@
 """Local coordination authority. No model calls, no repository writes."""
 import json, sqlite3, re, urllib.request, urllib.parse, datetime, threading
 from pathlib import Path
+from protocol11 import parse_v11
 NOW=lambda:datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
 STATES={'unknown','ready','submitted','working','delivered','validated','integrated','blocked','approval','accepted'}
 TRANS={'unknown':{'ready','blocked'},'ready':{'submitted','blocked'},'submitted':{'working','delivered','blocked'},'working':{'delivered','blocked'},'delivered':{'validated','blocked'},'validated':{'integrated','blocked'},'integrated':{'approval','blocked'},'approval':{'accepted','blocked'},'blocked':{'ready','unknown'},'accepted':set()}
@@ -11,7 +12,9 @@ def parse_report(body,repo,issue):
     m=re.findall(r'```monolith-report\s*\n(.*?)\n```',body or '',re.S)
     if len(m)!=1:return None
     try:
-        x=json.loads(m[0]); assert isinstance(x,dict) and set(x)==FIELDS
+        x=json.loads(m[0]);
+        if isinstance(x,dict) and x.get('version')=='1.1':return parse_v11(x,repo,issue)
+        assert isinstance(x,dict) and set(x)==FIELDS
         assert x['version']=='1.0' and x['project']==repo and type(x['issue']) is int and x['issue']==issue
         assert all(isinstance(x[k],str) and 0<len(x[k])<=2000 for k in ('department','work_order','next_action'))
         assert x['status'] in {'working','delivered','validated','integrated','blocked','approval','accepted'}
@@ -92,29 +95,37 @@ class Engine:
             for kind,rows in [('issue',issues),('pr',prs),('ci',runs),('comment',comments)]:
                 for x in rows:
                     if kind=='issue' and x.get('pull_request'):continue
-                    k=kind+':'+str(x.get('number',x.get('id')));r={'key':k,'kind':kind,'title':x.get('title',x.get('name','Issue comment')),'url':x.get('html_url'),'state':x.get('conclusion') or x.get('state') or x.get('status'),'updated':x.get('updated_at'),'merged':x.get('merged_at'),'body':str(x.get('body') or '')[:12000]}
+                    k=kind+':'+str(x.get('number',x.get('id')));r={'key':k,'kind':kind,'title':x.get('title',x.get('name','Issue comment')),'url':x.get('html_url'),'state':x.get('conclusion') or x.get('state') or x.get('status'),'updated':x.get('updated_at'),'merged':x.get('merged_at'),'body':str(x.get('body') or '')[:12000], 'head_sha':x.get('head_sha') or (x.get('head') or {}).get('sha'), 'draft':x.get('draft'), 'base':(x.get('base') or {}).get('ref')}
                     if kind=='comment':
                         n=int(x['issue_url'].rsplit('/',1)[-1]);r['report']=parse_report(x.get('body'),repo,n)
-                        if r['report'] and (r['report']['department'] not in p['roles'] or not any(t['id']==r['report']['work_order'] and t['issue']==n and t['role']==r['report']['department'] for t in p['tasks'])):r['report']=None
+                        if r['report'] and (r['report']['department'] not in p['roles'] or not any(t.get('work_order',t['id'])==r['report']['work_order'] and t['issue']==n and t['role']==r['report']['department'] for t in p['tasks'])):r['report']=None
                     records.append(r)
             with self.lock,self.db:
                 p=self.get(repo);old={x[0]:x[1] for x in self.db.execute('SELECT key,data FROM records WHERE repo=?',(repo,))};self.db.execute('DELETE FROM records WHERE repo=?',(repo,));changes=0
                 for r in records:
                     raw=json.dumps(r,sort_keys=True);self.db.execute('INSERT INTO records VALUES(?,?,?)',(repo,r['key'],raw));changes+=old.get(r['key'])!=raw
-                changes+=len(set(old)-{r['key'] for r in records});p['sync']=NOW();p['sync_error']='';self.save(p);self.event(repo,'sync',f'{len(records)} GitHub records; {changes} new/changed/removed. No automatic status promotion.')
+                changes+=len(set(old)-{r['key'] for r in records});p['sync']=NOW();p['sync_error']='';self.save(p)
+                if changes:
+                    for r in records:
+                        if old.get(r['key'])!=json.dumps(r,sort_keys=True):self.event(repo,'repository observation',r['key']+' '+r['title']+' | '+str(r['state']))
+                    for k in sorted(set(old)-{r['key'] for r in records}):self.event(repo,'record absent from snapshot',k)
+                    self.event(repo,'sync',f'{len(records)} GitHub records; {changes} new/changed/removed. No automatic status promotion.')
         except Exception as e:
-            with self.lock,self.db:p=self.get(repo);p['sync_error']=str(e)[:300];self.save(p);self.event(repo,'sync failed',p['sync_error'])
+            with self.lock,self.db:
+                p=self.get(repo);msg=str(e)[:300];changed=p.get('sync_error')!=msg;p['sync_error']=msg;self.save(p)
+                if changed:self.event(repo,'sync failed',msg)
             raise
     def projection(self,repo):
         p=self.view(repo);out=[]
         for i,(role,name) in enumerate(p['roles'].items()):
             ts=[x for x in p['tasks'] if x['role']==role];t=next((x for x in ts if x['state']=='blocked'),None) or next((x for x in ts if x['state'] in {'submitted','working','approval','delivered'}),None) or (ts[-1] if ts else None)
             if role=='director':t=next((x for x in p['tasks'] if x['state']=='approval'),t)
-            label=('stale record' if t and t['stale'] else t['state'] if t else 'unknown');detail=(t['id']+' '+label) if t else 'No recorded activity'
+            label=('stale record' if t and t['stale'] else t.get('dimensions',{}).get('assignment',t['state']) if t else 'unknown');detail=(t.get('work_order',t['id'])+' '+label) if t else 'No recorded activity'
+            if t and not t['stale'] and t.get('dimensions',{}).get('readiness') in ('await_delivery','await_review','await_dependency','await_decision'):detail=t.get('work_order',t['id'])+' '+t['dimensions']['readiness'].replace('_',' ')
             # Native movement conveys only local work-order state. Submitted is never live work.
-            state={'blocked':'error','working':'writing','delivered':'syncing','validated':'researching','approval':'idle','integrated':'idle','accepted':'idle'}.get(label,'idle')
+            state={'blocked':'error','working':'writing','delivered':'syncing','completed':'idle','validated':'researching','approval':'idle','integrated':'idle','accepted':'idle'}.get(label,'idle')
             safe=lambda s:''.join(c for c in s if c.isalnum() or c in ' -_')[:85]
-            out.append(dict(agentId='role-'+str(i),name=safe(name),isMain=i==0,state=state,detail=detail,bubbleText=detail,authStatus='approved',source='monolith record',area='error' if state=='error' else 'breakroom' if state=='idle' else 'writing'))
+            out.append(dict(agentId='role-'+role,name=safe(name),avatar='guest_role_'+str(((i-1)%6)+1),isMain=i==0,state=state,detail=detail,bubbleText=detail,authStatus='approved',source='monolith record',area='error' if state=='error' else 'breakroom' if state=='idle' else 'writing'))
         return out
 
 def github(repo,path):

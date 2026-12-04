@@ -4,7 +4,7 @@ from engine import Engine,parse_report,NOW
 from launch import create_app,ROOT
 class Test(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'db';self.e=Engine(self.path);self.e.seed(json.loads((ROOT/'seed.json').read_text()));self.repo=self.e.list()[0]['repo']
+        self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'db';self.e=Engine(self.path);self.e.seed(json.loads((ROOT/'seed-m1-test.json').read_text()));self.repo=self.e.list()[0]['repo']
     def tearDown(self):self.e.db.close();self.tmp.cleanup()
     def op(self,**kw):self.e.action(self.repo,kw)
     def t(self,id):return next(x for x in self.e.view(self.repo)['tasks'] if x['id']==id)

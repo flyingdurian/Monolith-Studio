@@ -6,8 +6,14 @@ test_project_isolation (test_engine.Test.test_project_isolation) ... ok
 test_projection (test_engine.Test.test_projection) ... ok
 test_report (test_engine.Test.test_report) ... ok
 test_sync_failure_preserves (test_engine.Test.test_sync_failure_preserves) ... ok
+test_baseline (test_m11.M11.test_baseline) ... ok
+test_exact_candidate (test_m11.M11.test_exact_candidate) ... ok
+test_poll_rate_limit (test_m11.M11.test_poll_rate_limit) ... ok
+test_sync_dedupe (test_m11.M11.test_sync_dedupe) ... ok
+test_upgrade (test_m11.M11.test_upgrade) ... ok
+test_v11 (test_m11.M11.test_v11) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 0.054s
+Ran 14 tests in 0.080s
 
 OK
