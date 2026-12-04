@@ -48,8 +48,8 @@ jobs:
           MONOLITH_GITHUB_TOKEN: ${{ github.token }}
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -c "from test_scene import runtime_fixture; runtime_fixture('/tmp/monolith-scene-fixture')"
-          python launch.py --no-browser --data-dir /tmp/monolith-ci-data --scene-pack /tmp/monolith-scene-fixture > /tmp/monolith.log 2>&1 &
+          python -c "from test_art_registry import registered_fixture; registered_fixture('/tmp/monolith-ci-data/art-intake')"
+          python launch.py --no-browser --data-dir /tmp/monolith-ci-data --registered-review > /tmp/monolith.log 2>&1 &
           PID=$!
           trap 'kill "$PID" || true; tail -50 /tmp/monolith.log' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:19001/api/view >/dev/null && break; sleep 1; done

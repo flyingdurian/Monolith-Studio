@@ -2,9 +2,24 @@ import hashlib,json,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 from art_registry import Registry
-from test_scene import fixture
+from test_scene import fixture,runtime_fixture
 from art_intake import intake
 PROJECT='flyingdurian/Monolith-Studio'
+FIXTURE_ID='mon-art-003-b07-r999'
+def registered_fixture(store):
+ """Synthetic CI-only cumulative scene; no production art or repository writes."""
+ with tempfile.TemporaryDirectory() as temp:
+  root=Path(temp)/'scene';runtime_fixture(root)
+  m={'version':'1.0','project':PROJECT,'assignment':'MON-ART-003','id':FIXTURE_ID,'stage':'interactions','creative_status':'review-only','scene':'scene.json','files':[]}
+  archive=Path(temp)/'fixture.zip'
+  with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+   for p in sorted(root.rglob('*')):
+    if not p.is_file():continue
+    name=p.relative_to(root).as_posix();data=p.read_bytes()
+    m['files'].append(dict(path=name,kind='synthetic-scene-fixture',sha256=hashlib.sha256(data).hexdigest(),bytes=len(data),license='test-only fixture',provenance='automated fixture, not production art'))
+    z.writestr(name,data)
+   z.writestr('batch.json',json.dumps(m))
+  reg=Registry(store);row=reg.receive(archive,hashlib.sha256(archive.read_bytes()).hexdigest());reg.select(PROJECT,FIXTURE_ID);return row
 class RegistryTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.store=self.root/'store';self.reg=Registry(self.store)
@@ -40,6 +55,11 @@ class RegistryTests(unittest.TestCase):
    self.assertEqual(self.reg.list()[0]['creative_status'],'rejected')
    with self.assertRaises(ValueError):self.reg.resolve()
    with self.assertRaises(ValueError):self.reg.select(PROJECT,row['id'])
+ def test_cumulative_scene_inventory(self):
+  row=registered_fixture(self.store);self.assertEqual(row['scene']['navigation_nodes'],3);self.assertEqual(row['scene']['layers'],2)
+  self.assertEqual(row['scene']['actors'][2]['id'],'companion');self.assertIsNone(row['scene']['actors'][2]['role'])
+  clip=row['scene']['actors'][1]['clips']['walk'];self.assertEqual(clip['frames'],2);self.assertEqual(clip['duration_ms'],400)
+  self.assertNotIn(str(self.store),json.dumps(row));self.assertEqual(self.reg.resolve()[PROJECT].public['id'],'direction-c-fixture')
  def test_wrong_hash_and_project(self):
   row,h=self.receive()
   with self.assertRaises(ValueError):self.reg.register(row['id'],'0'*64)

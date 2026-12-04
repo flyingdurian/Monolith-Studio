@@ -9,6 +9,7 @@ async def main():
   b=await p.chromium.launch(headless=True);page=await b.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR:',str(e),flush=True)))
   await page.goto(BASE,wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");await page.get_by_role('button',name='Open task desk',exact=True).click()
   async def view():return await (await page.request.get(BASE+'/api/view')).json()
+  reg=await (await page.request.get(BASE+'/api/art-registry')).json();assert reg['project']==PILOT and reg['batches']==[] and reg['saved_review_selection']==[]
   v=await view();p0=v['project'];assert p0['repo']==PILOT;assert all(not t['eligible'] for t in p0['tasks'] if t.get('candidate_dependency'));assert next(c for c in p0['candidate_history'] if c['candidate']['version']=='Rainline Yard 01')['qa_reviewed'];assert not next(t for t in p0['tasks'] if t['id']=='ART-005')['eligible']
   ready=next((t for t in p0['tasks'] if t['id']=='ENGINE-011' and t['eligible']),None)
   if ready:
@@ -21,6 +22,9 @@ async def main():
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
+  reg=await (await page.request.get(BASE+'/api/art-registry')).json();assert reg['project']==MON and len(reg['batches'])==1 and reg['saved_review_selection'][0]['id']=='mon-art-003-b07-r999';assert reg['batches'][0]['creative_status']=='review-only';assert reg['batches'][0]['scene']['actors'][2]['role'] is None
+  assert not (await page.request.post(BASE+'/api/art-registry',data={})).ok
+  print('Actual runtime: verified saved registry scene, active-project read-only registry isolation passed',flush=True)
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===1600&&c.height===900');canvas=page.locator('#officeCanvas');box=await canvas.bounding_box();await canvas.click(position={'x':box['width']*400/1600,'y':box['height']*600/900});assert 'Project Director' in await page.locator('#stationName').inner_text();assert await page.locator('#rolePortrait').is_visible();await page.wait_for_function("document.getElementById('rolePortrait').naturalWidth===512");print('Synthetic compatibility fixture: variable-size native scene, hotspot and portrait passed (not creative art)',flush=True)
   box=await canvas.bounding_box()
   await canvas.click(position={'x':box['width']*650/1600,'y':box['height']*650/900})
