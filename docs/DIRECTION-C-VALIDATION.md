@@ -1,0 +1,3 @@
+# Direction C internal validation — 2026-12-04
+
+Run [47413728061](https://github.com/flyingdurian/Monolith-Studio/actions/runs/47413728061) at 5592ce6 passed: 31 Python regressions, JS navigation/retarget/arrival/depth/reduced-motion/timing, extracted packaged Chromium runtime, real read-only sync of both repositories, ENGINE-011 and issue IDs 60–63 observed, Lead prompt prepared not submitted, independent NPC portrait, recorded-state walk and working clip, project-specific visual isolation, no page errors. Job 145323810663. Synthetic art fixtures only. No actual Direction C production artwork accepted or tested by this run. Current delivery work order #4 MON-ART-003, not #3. Art intake is additive; actual production bytes still required.
