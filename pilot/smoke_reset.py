@@ -28,10 +28,13 @@ async def main():
   assert await page.locator('#characterName').inner_text()=='Companion fixture'
   await page.wait_for_function("document.getElementById('characterPortrait').naturalWidth===512")
   await page.locator('#characterClose').click()
+  # Transparent margin and opaque mask must not inspect the companion.
+  for x,y in [(590,610),(640,688)]:
+   box=await canvas.bounding_box();await canvas.click(position={'x':box['width']*x/1600,'y':box['height']*y/900});assert not await page.locator('#characterInfo').is_visible(),(x,y)
   await canvas.focus();await canvas.press('ArrowRight');assert await page.evaluate("MonolithScene.selectedActor()")=='director'
   await canvas.focus();await canvas.press('ArrowLeft');assert await page.evaluate("MonolithScene.selectedActor()")=='companion'
   assert await page.locator('#characterInfo').is_visible();await page.locator('#characterClose').click()
-  print('Browser fixture: keyboard cycles independent companion identity',flush=True)
+  print('Browser fixture: transparent margin, opaque mask and keyboard cycling independent companion identity passed',flush=True)
   # Isolated CI database: simulate recorded manual submission and working state, not actual agent activity.
   async def local_transition(state):
    v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})

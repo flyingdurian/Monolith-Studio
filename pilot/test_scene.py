@@ -2,9 +2,9 @@ import unittest,tempfile,json,hashlib,struct,zlib
 from pathlib import Path
 from scene_pack import ScenePack
 
-def png(w,h):
+def png(w,h,pixel=None):
  def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b)&0xffffffff)
- return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress((b'\x00'+b'\x44\x66\x77\xff'*w)*h))+chunk(b'IEND',b'')
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(b'\x00'+b''.join(pixel(x,y) for x in range(w)) for y in range(h)) if pixel else (b'\x00'+b'\x44\x66\x77\xff'*w)*h))+chunk(b'IEND',b'')
 def fixture(root):
  root=Path(root);root.mkdir(exist_ok=True,parents=True);a=[]
  for ident,w,h in [('base',1600,900),('crew',256,128),('portrait',512,768)]:
@@ -18,7 +18,14 @@ def runtime_fixture(root):
     a=m['actors'][0];clip=a['clips']['idle']
     m['actors'].append(dict(id='art-fixture',role='pixel-art',name='Art fixture',position=[900,680],anchor=[64,128],scale=1,z=100,depth='feet',home='start',destinations={'working':'desk'},speed=600,clips={'idle':clip,'walk':clip,'working':clip},portraits={'neutral':'portrait'}))
     m['actors'].append(dict(id='companion',name='Companion fixture',position=[650,720],anchor=[64,128],scale=1,z=120,clips={'idle':clip},portraits={'neutral':'portrait'}))
-    m['hotspots'].append(dict(actor='companion',rect=[580,590,140,130]))
+    # Isolated input diagnostic: transparent 16-pixel margins on both atlas cells,
+    # a small opaque foreground rectangle with no hotspot, no production assets.
+    crew=png(256,128,lambda x,y:b'\x44\x66\x77\xff' if 16<=x%128<112 and 16<=y<112 else b'\x00\x00\x00\x00')
+    (root/'crew.png').write_bytes(crew)
+    next(a for a in m['assets'] if a['id']=='crew')['sha256']=hashlib.sha256(crew).hexdigest()
+    mask=png(30,30);(root/'test-mask.png').write_bytes(mask)
+    m['assets'].append(dict(id='test-mask',path='test-mask.png',size=[30,30],sha256=hashlib.sha256(mask).hexdigest(),filter='nearest',license='test-only synthetic data',provenance='input diagnostic fixture'))
+    m['layers'].append(dict(asset='test-mask',rect=[626,674,30,30],z=121))
     (root/'scene.json').write_text(json.dumps(m))
     return m
 
