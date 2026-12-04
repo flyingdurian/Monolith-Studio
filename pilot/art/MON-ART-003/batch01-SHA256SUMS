@@ -1,0 +1,15 @@
+0516ff6f30d353cfc7b60cd9aedf3cc83b1c2c75b39973e9d9421e51e7c5ab81  ./LICENSE.md
+e85c7aae6a31abc0a21b7586b4a3cdc5292e778a38f2cb4d570fda69dfe9b9be  ./PROVENANCE.md
+b57bfab5fbcf5facbd209e05f4c0d44bcd1b5897e53f5c82f77f5409204f5e59  ./README.md
+221165b4b64f8ed647aaa8ceb597dd15e60dfa721a4e261d2d94e0a25166e891  ./VALIDATION.md
+faf2ab7a9b76c21a1f076eee229d1beb42aa893d7e8fd7cd9c413cbd68ec99eb  ./build.py
+9c3c4d9715b3ce22ef75e858bf9b3942d406c2b03ae6e1ed36b8aec65005aaaf  ./exports/director-desk-front.png
+2986fc0204739786323aa59e59011149454e60845f94f854de920520af56dc22  ./exports/engineering-chair.png
+ad046824c38a72c9980db3f0720d7f8949ab209ccd75980300274dccbd3e399d  ./exports/hq-base.png
+74fa6e2f12932e299d98614670d12107c657221abe0c264643539b8b5bee87ec  ./exports/lounge-cabinet.png
+67447c49cce1af4b1b139e7c741bd047ca77f758736e4f91e0b53f7d36b9709a  ./exports/lounge-sofa-front.png
+5a69309879654cc2ba1b1f4d3ababc60d9f9ce108b196ed0bf601b21a473b9f5  ./exports/right-bookcase-front.png
+4e5028986ba13bd375afd7f5a91a5fab15d6f0fc92cd362aa27b12712a87b79c  ./review/occlusion-only.png
+bccceba76edca2672b3dfd32450451177684a9b557499c63661d58950ff7d249  ./scene.json
+0fbd948c1c76f6c79046631d975b7ae93183d2631ae6c887d689195346558238  ./source/hq-original-full-resolution.png
+3ae14d4921d6df6d0b77ea695a6042e8103a2a4c83c317901706275591b63dca  ./source/occlusion-polygons.json

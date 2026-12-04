@@ -1,0 +1,158 @@
+{
+  "version": "1.1",
+  "id": "hq-slice-003-batch01",
+  "project": "flyingdurian/Monolith-Studio",
+  "size": [
+    1672,
+    941
+  ],
+  "assets": [
+    {
+      "id": "director-desk-front",
+      "path": "exports/director-desk-front.png",
+      "size": [
+        345,
+        142
+      ],
+      "sha256": "9c3c4d9715b3ce22ef75e858bf9b3942d406c2b03ae6e1ed36b8aec65005aaaf",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    },
+    {
+      "id": "engineering-chair",
+      "path": "exports/engineering-chair.png",
+      "size": [
+        111,
+        177
+      ],
+      "sha256": "2986fc0204739786323aa59e59011149454e60845f94f854de920520af56dc22",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    },
+    {
+      "id": "lounge-sofa-front",
+      "path": "exports/lounge-sofa-front.png",
+      "size": [
+        283,
+        217
+      ],
+      "sha256": "67447c49cce1af4b1b139e7c741bd047ca77f758736e4f91e0b53f7d36b9709a",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    },
+    {
+      "id": "lounge-cabinet",
+      "path": "exports/lounge-cabinet.png",
+      "size": [
+        237,
+        199
+      ],
+      "sha256": "74fa6e2f12932e299d98614670d12107c657221abe0c264643539b8b5bee87ec",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    },
+    {
+      "id": "right-bookcase-front",
+      "path": "exports/right-bookcase-front.png",
+      "size": [
+        181,
+        175
+      ],
+      "sha256": "5a69309879654cc2ba1b1f4d3ababc60d9f9ce108b196ed0bf601b21a473b9f5",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    },
+    {
+      "id": "hq-base",
+      "path": "exports/hq-base.png",
+      "size": [
+        1672,
+        941
+      ],
+      "sha256": "ad046824c38a72c9980db3f0720d7f8949ab209ccd75980300274dccbd3e399d",
+      "filter": "linear",
+      "license": "project-review",
+      "provenance": "Original AI-generated HQ artwork (858acade-5e53-4d05-a181-616a7dcd6b2c); manually segmented masks; see PROVENANCE.md"
+    }
+  ],
+  "layers": [
+    {
+      "asset": "hq-base",
+      "rect": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "z": 0,
+      "opacity": 1
+    },
+    {
+      "asset": "engineering-chair",
+      "rect": [
+        1252,
+        278,
+        111,
+        177
+      ],
+      "z": 455,
+      "opacity": 1
+    },
+    {
+      "asset": "director-desk-front",
+      "rect": [
+        270,
+        354,
+        345,
+        142
+      ],
+      "z": 496,
+      "opacity": 1
+    },
+    {
+      "asset": "right-bookcase-front",
+      "rect": [
+        1488,
+        543,
+        181,
+        175
+      ],
+      "z": 718,
+      "opacity": 1
+    },
+    {
+      "asset": "lounge-sofa-front",
+      "rect": [
+        558,
+        627,
+        283,
+        217
+      ],
+      "z": 844,
+      "opacity": 1
+    },
+    {
+      "asset": "lounge-cabinet",
+      "rect": [
+        398,
+        693,
+        237,
+        199
+      ],
+      "z": 892,
+      "opacity": 1
+    }
+  ],
+  "actors": [],
+  "hotspots": [],
+  "walkable": [],
+  "navigation": {
+    "nodes": [],
+    "edges": []
+  }
+}
