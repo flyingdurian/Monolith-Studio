@@ -1,0 +1,11 @@
+# B05-r4 — isolated Lead blink test (not production integration)
+
+B05-r1/r2 hard rejection remains binding. B05-r3 isolated folio offering remains unaccepted. No change to the B03 identities, B01–B04 assets or Direction C. Latest Lead comment 7423869759 reviewed; no later engineering response to rejection yet.
+
+Private Library /Monolith Studio Art Deliveries/mon-art-003-b05-r4.zip, 1,944,399 bytes, SHA256 8ed246d4fad56b374dedcd14d42e6c17353d660bce6d12ca27d8b6ee3745c574. Upload, list, retrieve, byte-for-byte compare and SHA256 verified. 23 declared files plus batch.json. Original B03 archive SHA256 1cbf95e4ad16db911007b5833d93db8d5edaf6b536b5ce058d5fabef3aadfd2f; preserved Lead master byte-identical.
+
+Eight newly rendered full-body poses: eyes open, partial close, closed, partial reopening, open/rest. One common crop/scale/placement, no slicing or deformation of neutral art, no synthetic inbetween interpolation. Exports/lead-idle-blink-r4.png (actual lowercase exports/) 1024x160 RGBA, SHA256 8e07f36a93d4d7b42413a866d99399cffcf197a24131bf760c8f5b6ad8609323. Each 128x160 cell anchor [64,156], bottom alpha bound 156 all frames. Durations 900/220/70/80/70/180/200/650 ms; 2370ms loop. Original palette-limited GIF, 8 extracted source PNGs, untouched B03 master, native/enlarged playback and comparison, build.py, clip.json, validation, provenance/rights included. Local uniqueness, bounds, archive/member hash checks pass. No actual Lead validator or runtime scene.
+
+**Withheld from production**: new sequence demonstrates complete blink action only, not verified breathing/body-weight animation. Redraw omits B03 lanyard/badge and shoulder strap and has minor proportion/texture variation; correction attempt generated wrong identity and excluded. No satisfactory full-fidelity movement replacement yet. No walking/delivery progression or other character animation in this archive. Do not substitute this redraw for B03 or use any rejected clips. No engine changes, no merge, no further style exploration. Personal noncommercial review rights; owner ratification pending.
+
+Next: identity-faithful keyframe/rig authoring at full source quality, fix accessories and pose continuity before expanding movement. No integration activation or Director creative decision required now.
