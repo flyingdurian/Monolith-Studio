@@ -10,9 +10,9 @@ from scene_pack import ScenePack,png_size
 
 PROJECT='flyingdurian/Monolith-Studio'
 SOURCES={
- 'mon-art-003-b02-r1':'9a13dbb05f918a6294ef3a21e3c0dc86f4c2311078bae7cc2f49c9f835a7023e',
+ 'mon-art-003-b02-r2':'6d2eeea089439c7772d950492c5a116995523806ead5dcc3254f3a5e98871f5a',
  'mon-art-003-b04-r1':'17152c9928da1cf050a9115db9f6b5f64f164d62c4856691c119e27ed94077cd',
- 'mon-art-003-b06-r1':'1ff73d1b7643d3ad7b55f0d70d9c67805ff005daa0b84765f24063409ab143e8',
+ 'mon-art-003-b06-r2':'79ed33b211d6911c2d2e55183e52a2bc98993ae2706b9163c0026f84951434a7',
 }
 PLACEMENTS={'creative-director':([650,505],'director','Creative Director'),'lead-developer':([1410,500],'lead','Lead Developer'),'kapi':([1110,535],None,'Kapi')}
 
@@ -32,9 +32,12 @@ def compose(registry,out,scale=1.0,sources=None):
     minis=json.loads((mini/'miniatures.json').read_text(encoding='utf-8'));ps=json.loads((portraits/'portraits.json').read_text(encoding='utf-8'))
     require(minis.get('static_only') is True,'Static miniature metadata required')
     require({a['id'] for a in minis['assets']}==set(PLACEMENTS),'Expected three identities')
-    require(len(ps['assets'])==3 and all(a['expression']=='neutral' for a in ps['assets']),'Neutral portraits only')
-    by_actor={a['actor']:a for a in ps['assets']}
-    require(set(by_actor)==set(PLACEMENTS),'Portrait identity mismatch')
+    by_actor={k:{} for k in PLACEMENTS}
+    for a in ps['assets']:
+        ident,expr=a['actor'],a['expression']
+        require(ident in by_actor and expr in ('neutral','concerned','pleased') and expr not in by_actor[ident],'Unknown or duplicate portrait expression')
+        by_actor[ident][expr]=a
+    require(all('neutral' in v for v in by_actor.values()),'Neutral portrait required for each actor')
     out=Path(out);require(not out.exists(),'Immutable review output exists; use new folder')
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent,prefix='.static-review-') as tmp:
@@ -48,14 +51,16 @@ def compose(registry,out,scale=1.0,sources=None):
         actors=[]
         for a in minis['assets']:
             ident=a['id'];pos,role,name=PLACEMENTS[ident];require(a.get('role')==role,'Role mismatch '+ident)
-            aid=ident+'-static';pid=ident+'-neutral';copy_asset(a,mini,aid);copy_asset(by_actor[ident],portraits,pid)
-            actor=dict(id=ident,name=name,position=pos,scale=a['scale']*scale,anchor=a['anchor'],z=0,depth='feet',clips={'idle':{'asset':aid,'frames':[{'rect':[0,0,*a['size']],'ms':1000}],'loop':False}},portraits={'neutral':pid})
+            aid=ident+'-static';copy_asset(a,mini,aid);expressions={}
+            for expr,pa in by_actor[ident].items():
+                pid=ident+'-'+expr;copy_asset(pa,portraits,pid);expressions[expr]=pid
+            actor=dict(id=ident,name=name,position=pos,scale=a['scale']*scale,anchor=a['anchor'],z=0,depth='feet',clips={'idle':{'asset':aid,'frames':[{'rect':[0,0,*a['size']],'ms':1000}],'loop':False}},portraits=expressions)
             if role:actor['role']=role
             actors.append(actor)
-        m.update(id='hq-slice-003-static-review-'+str(round(scale*100)),assets=assets,actors=actors,hotspots=[],walkable=[],navigation={'nodes':[],'edges':[]},review_mode='static-internal')
+        m.update(id='hq-slice-003-static-review-r2-'+str(round(scale*100)),assets=assets,actors=actors,hotspots=[],walkable=[],navigation={'nodes':[],'edges':[]},review_mode='static-internal')
         (root/'scene.json').write_text(json.dumps(m,indent=2),encoding='utf-8')
         pack=ScenePack(root);check_runtime_pack(pack)
-        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation or authored hotspots','source_ledger':'PR #6 054954e0dd0966b64c855a5747668db5bd2e2ad1'}
+        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation or authored hotspots','source_ledger':'PR #6 471ca578fa4a24c44bccbdb192028981fa7c9b5d'}
         (root/'review-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');root.rename(out)
     return evidence
 

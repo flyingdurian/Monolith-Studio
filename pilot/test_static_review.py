@@ -25,10 +25,11 @@ class StaticReview(unittest.TestCase):
    for ident,(_,role,_) in PLACEMENTS.items():
     a,b=asset(ident,128,160,dict(anchor=[64,156],scale=1,**({'role':role} if role else {})));ma.append(a);mc[a['path']]=b
     a,b=asset(ident+'-neutral',512,560,dict(actor=ident,expression='neutral'));pa.append(a);pc[a['path']]=b
+   a,b=asset('lead-developer-concerned',512,560,dict(actor='lead-developer',expression='concerned'));pa.append(a);pc[a['path']]=b
    mc['miniatures.json']=json.dumps(dict(static_only=True,assets=ma)).encode();pc['portraits.json']=json.dumps(dict(assets=pa)).encode()
    for ident,stage,contents in [('mon-art-003-b04-r1','miniatures',mc),('mon-art-003-b06-r1','portraits',pc)]:sources[ident]=make_batch(reg,root,ident,stage,contents)
    out=root/'review';ev=compose(reg,out,.85,sources);p=ScenePack(out)
-   self.assertEqual(p.public['review_mode'],'static-internal');self.assertEqual(len(p.files),7);self.assertEqual(len(p.public['actors']),3);self.assertEqual(p.public['actors'][0]['scale'],.85);self.assertNotIn('role',p.public['actors'][2]);self.assertEqual(ev['creative_status'],'review-only');self.assertEqual(reg.selections(),[])
+   self.assertEqual(p.public['review_mode'],'static-internal');self.assertEqual(len(p.files),8);self.assertEqual(p.public['actors'][1]['portraits'],{'neutral':'lead-developer-neutral','concerned':'lead-developer-concerned'});self.assertEqual(len(p.public['actors']),3);self.assertEqual(p.public['actors'][0]['scale'],.85);self.assertNotIn('role',p.public['actors'][2]);self.assertEqual(ev['creative_status'],'review-only');self.assertEqual(reg.selections(),[])
    self.assertTrue(all(len(a['clips']['idle']['frames'])==1 for a in p.public['actors']))
    with self.assertRaises(ValueError):compose(reg,out,.85,sources)
    m=json.loads((out/'scene.json').read_text());m['actors'][0]['clips']['idle']['frames']*=2;(out/'scene.json').write_text(json.dumps(m))
