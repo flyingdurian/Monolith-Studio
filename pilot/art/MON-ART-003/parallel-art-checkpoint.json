@@ -1,0 +1,37 @@
+{
+  "assignment": "MON-ART-003",
+  "status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "archives": [
+    {
+      "id": "mon-art-003-b02-r2",
+      "stage": "occlusion",
+      "bytes": 10468698,
+      "sha256": "6d2eeea089439c7772d950492c5a116995523806ead5dcc3254f3a5e98871f5a",
+      "files": 26,
+      "scope": "Cumulative 1672x941 environment scene, 12 textures; six new visible-surface furniture masks, original five mask PNGs unchanged. Exact pixel recomposition; no actors/navigation."
+    },
+    {
+      "id": "mon-art-003-b06-r2",
+      "stage": "portraits",
+      "bytes": 5938744,
+      "sha256": "79ed33b211d6911c2d2e55183e52a2bc98993ae2706b9163c0026f84951434a7",
+      "files": 22,
+      "scope": "Cumulative three original neutral portraits and Lead concerned/pleased variants. Original nonexpression pixels and alpha unchanged. Other expressions pending."
+    },
+    {
+      "id": "mon-art-003-b05-r6",
+      "stage": "animation",
+      "bytes": 3932143,
+      "sha256": "210039bfc879f898234beb646403179397692acb6b941ccbfc4f5a9aefe7f287",
+      "files": 25,
+      "scope": "Isolated 4-frame B03/B04-identity blink, independent r4 eyelid art locally registered inside original glasses. No body deformation, rejected r1/r2 pixels, scene, gait or delivery."
+    }
+  ],
+  "lead_receipt": "pending",
+  "lead_prior_comment": 7425650712,
+  "rejection_binding": [
+    "B05-r1",
+    "B05-r2"
+  ]
+}
