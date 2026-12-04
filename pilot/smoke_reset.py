@@ -22,6 +22,21 @@ async def main():
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present',flush=True)
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===1600&&c.height===900');canvas=page.locator('#officeCanvas');box=await canvas.bounding_box();await canvas.click(position={'x':box['width']*400/1600,'y':box['height']*600/900});assert 'Project Director' in await page.locator('#stationName').inner_text();assert await page.locator('#rolePortrait').is_visible();await page.wait_for_function("document.getElementById('rolePortrait').naturalWidth===512");print('Synthetic compatibility fixture: variable-size native scene, hotspot and portrait passed (not creative art)',flush=True)
+  box=await canvas.bounding_box()
+  await canvas.click(position={'x':box['width']*650/1600,'y':box['height']*650/900})
+  assert await page.locator('#characterInfo').is_visible()
+  assert await page.locator('#characterName').inner_text()=='Companion fixture'
+  await page.wait_for_function("document.getElementById('characterPortrait').naturalWidth===512")
+  await page.locator('#characterClose').click()
+  # Isolated CI database: simulate recorded manual submission and working state, not actual agent activity.
+  async def local_transition(state):
+   v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})
+   assert r.ok,await r.text()
+  await local_transition('submitted');await local_transition('working')
+  await page.reload(wait_until='domcontentloaded')
+  await page.wait_for_function("MonolithScene.ready() && MonolithScene.positions()['art-fixture']?.clip==='walk'",timeout=15000)
+  await page.wait_for_function("MonolithScene.positions()['art-fixture']?.arrived && MonolithScene.positions()['art-fixture']?.position[0]===1200 && MonolithScene.positions()['art-fixture']?.clip==='working'",timeout=10000)
+  print('Actual browser fixture: independent NPC portrait, recorded-state path traversal and working clip passed',flush=True)
   for i in range(75):
    v=await view();q=v['project']
    if q.get('sync') and any(r['key']=='pr:2' for r in q['records']):break

@@ -43,7 +43,7 @@ jobs:
       - name: Real packaged runtime and read-only GitHub sync; synthetic native-size art compatibility
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -c "from test_scene import fixture; fixture('/tmp/monolith-scene-fixture')"
+          python -c "from test_scene import runtime_fixture; runtime_fixture('/tmp/monolith-scene-fixture')"
           python launch.py --no-browser --data-dir /tmp/monolith-ci-data --scene-pack /tmp/monolith-scene-fixture > /tmp/monolith.log 2>&1 &
           PID=$!
           trap 'kill "$PID" || true; tail -50 /tmp/monolith.log' EXIT

@@ -10,6 +10,18 @@ def fixture(root):
  for ident,w,h in [('base',1600,900),('crew',256,128),('portrait',512,768)]:
   b=png(w,h);p=root/(ident+'.png');p.write_bytes(b);a.append(dict(id=ident,path=p.name,size=[w,h],sha256=hashlib.sha256(b).hexdigest(),filter='nearest',license='test-only synthetic data',provenance='automated fixture, not production art'))
  m=dict(version='1.0',id='test-pack',project='flyingdurian/Monolith-Studio',size=[1600,900],assets=a,layers=[dict(asset='base',rect=[0,0,1600,900],z=0)],actors=[dict(role='director',position=[400,650],anchor=[64,128],scale=1.5,z=100,clips={'idle':dict(asset='crew',frames=[dict(rect=[0,0,128,128],ms=200),dict(rect=[128,0,128,128],ms=200)])},portraits={'neutral':'portrait'})],hotspots=[dict(role='director',rect=[320,450,260,250])],walkable=[[[0,0],[1600,0],[1600,900],[0,900]]]);(root/'scene.json').write_text(json.dumps(m));return m
+
+def runtime_fixture(root):
+    """Technical geometry fixture only, not production art."""
+    root=Path(root);m=fixture(root);m['version']='1.1';m['id']='direction-c-fixture'
+    m['navigation']={'nodes':[{'id':'start','position':[900,680]},{'id':'junction','position':[900,800]},{'id':'desk','position':[1200,800]}],'edges':[['start','junction'],['junction','desk']]}
+    a=m['actors'][0];clip=a['clips']['idle']
+    m['actors'].append(dict(id='art-fixture',role='pixel-art',name='Art fixture',position=[900,680],anchor=[64,128],scale=1,z=100,depth='feet',home='start',destinations={'working':'desk'},speed=600,clips={'idle':clip,'walk':clip,'working':clip},portraits={'neutral':'portrait'}))
+    m['actors'].append(dict(id='companion',name='Companion fixture',position=[650,720],anchor=[64,128],scale=1,z=120,clips={'idle':clip},portraits={'neutral':'portrait'}))
+    m['hotspots'].append(dict(actor='companion',rect=[580,590,140,130]))
+    (root/'scene.json').write_text(json.dumps(m))
+    return m
+
 class SceneTests(unittest.TestCase):
  def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.m=fixture(self.root)
  def tearDown(self):self.tmp.cleanup()
