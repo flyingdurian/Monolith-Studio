@@ -4,7 +4,7 @@ Canonical work order: #4. Direction C selected; all batches are review-only, nev
 
 ## Transfer and checkpoint sequence
 
-Deliver each batch immediately when usable; do not wait for seven. Use private Library folder /Monolith Studio Art Deliveries (exact folder name) or a verified art-only GitHub branch/PR if rights permit public redistribution. Archive names match batch IDs. Post issue #4 comment with file name, exact SHA-256, bytes, stage, revision, concrete limitations and Library path or commit; no inline thumbnails as substitutes. Upload the previous v0.2 archive separately as historical reference. Lead independently materializes and hashes each archive. If Library is unavailable to a specialist, report the specific upload error; do not claim transfer succeeded. No Director file relay unless transfer actually cannot be completed. No private project data, conversation links, secrets or third-party restricted art in an archive.
+Deliver each batch immediately when usable; do not wait for seven. Use private Library folder /Monolith Studio/MON-ART-003/ (canonical location; supersedes the empty /Monolith Studio Art Deliveries folder) or a verified art-only GitHub branch/PR if rights permit public redistribution. Archive names match batch IDs. Post issue #4 comment with file name, exact SHA-256, bytes, stage, revision, concrete limitations and Library path or commit; no inline thumbnails as substitutes. Upload the previous v0.2 archive separately as historical reference. Lead independently materializes and hashes each archive. If Library is unavailable to a specialist, report the specific upload error; do not claim transfer succeeded. No Director file relay unless transfer actually cannot be completed. No private project data, conversation links, secrets or third-party restricted art in an archive.
 
 | Batch ID prefix | Stage | Minimum usable delivery |
 |---|---|---|
@@ -17,6 +17,10 @@ Deliver each batch immediately when usable; do not wait for seven. Use private L
 | mon-art-003-b07 | interactions | Approval/engineering props, hotspots, navigation, cumulative complete scene.json and evidence |
 
 Use immutable revisions e.g. mon-art-003-b01-r1.zip, then r2, never overwrite. A batch may include a cumulative runtime scene (scene.json at root); when present include every referenced PNG in that ZIP. Character-master-only batches need not be runnable. Scene pack 1.1 remains the renderer contract; the intake envelope is additive.
+
+## Batch 01 reconciliation
+
+Specialist `MON-ART-003-batch01-v0.1.0.zip` = canonical `mon-art-003-b01-r1` covering B01 and the **initial** fixed-mask subset of B02. No duplicate assignment or second environment required. Preserve original file and immutable revision. B02-r1 remains available for refined occlusion; next character batch is B03-r1. The pinned compatibility bridge `python art_batch01.py PATH.zip --store local-data/art-intake` verifies original archive and ledger, includes exact original archive within the normalized envelope, runs standard intake, and retains the exact original scene/PNG bytes. Future batches use the canonical envelope. IDs: `creative-director` role `director`, `lead-developer` role `lead`, `kapi` with no role. Rights remain personal review/integration only; no public binary redistribution.
 
 ## batch.json (root)
 

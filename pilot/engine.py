@@ -1,5 +1,5 @@
 """Local coordination authority. No model calls, no repository writes."""
-import json, sqlite3, re, urllib.request, urllib.parse, datetime, threading
+import json, sqlite3, re, urllib.request, urllib.parse, urllib.error, datetime, threading, time
 from pathlib import Path
 from protocol11 import parse_v11
 NOW=lambda:datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
@@ -89,9 +89,26 @@ class Engine:
             self.save(p)
     def sync(self,repo,fetch):
         # Acquire complete bounded snapshot before replacing cached records; no network call under DB lock.
+        phase='start';counts={};attempt=NOW()
         try:
-            with self.lock:p=self.get(repo)
-            issues=fetch(repo,'issues?state=all&per_page=100');prs=fetch(repo,'pulls?state=all&per_page=100');runs=fetch(repo,'actions/runs?per_page=100');comments=fetch(repo,'issues/comments?per_page=100');records=[]
+            with self.lock,self.db:
+                p=self.get(repo);p['sync_attempt']=attempt;p['sync_phase']='fetching';self.save(p)
+            phase='issues';issues=fetch(repo,'issues?state=all&per_page=100');counts['issues_listed']=len(issues)
+            # A successful but incomplete issue-list response must not silently erase known work orders.
+            if getattr(fetch,'supports_issue_lookup',False):
+                known={t['issue'] for t in p['tasks'] if type(t.get('issue')) is int and t['issue']>0}
+                present={x.get('number') for x in issues if not x.get('pull_request')}
+                missing=sorted(known-present);counts['missing_known_issues']=missing
+                if len(missing)>20:raise ValueError('Known issue recovery cap; cached snapshot retained')
+                for n in missing:
+                    phase='issues/'+str(n);item=fetch(repo,phase)
+                    if not isinstance(item,dict) or item.get('number')!=n or item.get('pull_request'):raise ValueError('Known issue lookup did not return exact issue '+str(n))
+                    issues.append(item)
+            counts['issues_total']=len(issues)
+            phase='pulls';prs=fetch(repo,'pulls?state=all&per_page=100');counts['pulls']=len(prs)
+            phase='actions/runs';runs=fetch(repo,'actions/runs?per_page=100');counts['runs']=len(runs)
+            phase='comments';comments=fetch(repo,'issues/comments?per_page=100');counts['comments']=len(comments)
+            phase='normalize';records=[]
             for kind,rows in [('issue',issues),('pr',prs),('ci',runs),('comment',comments)]:
                 for x in rows:
                     if kind=='issue' and x.get('pull_request'):continue
@@ -104,7 +121,7 @@ class Engine:
                 p=self.get(repo);old={x[0]:x[1] for x in self.db.execute('SELECT key,data FROM records WHERE repo=?',(repo,))};self.db.execute('DELETE FROM records WHERE repo=?',(repo,));changes=0
                 for r in records:
                     raw=json.dumps(r,sort_keys=True);self.db.execute('INSERT INTO records VALUES(?,?,?)',(repo,r['key'],raw));changes+=old.get(r['key'])!=raw
-                changes+=len(set(old)-{r['key'] for r in records});p['sync']=NOW();p['sync_error']='';self.save(p)
+                changes+=len(set(old)-{r['key'] for r in records});p['sync']=NOW();p['sync_error']='';p['sync_phase']='complete';p['sync_diagnostics']={**counts,'records':len(records),'attempt':attempt};self.save(p)
                 if changes:
                     for r in records:
                         if old.get(r['key'])!=json.dumps(r,sort_keys=True):self.event(repo,'repository observation',r['key']+' '+r['title']+' | '+str(r['state']))
@@ -112,7 +129,7 @@ class Engine:
                     self.event(repo,'sync',f'{len(records)} GitHub records; {changes} new/changed/removed. No automatic status promotion.')
         except Exception as e:
             with self.lock,self.db:
-                p=self.get(repo);msg=str(e)[:300];changed=p.get('sync_error')!=msg;p['sync_error']=msg;self.save(p)
+                p=self.get(repo);msg=(phase+': '+str(e))[:300];changed=p.get('sync_error')!=msg;p['sync_error']=msg;p['sync_phase']='failed';p['sync_diagnostics']={**counts,'failed_endpoint':phase,'attempt':attempt};self.save(p)
                 if changed:self.event(repo,'sync failed',msg)
             raise
     def projection(self,repo):
@@ -131,12 +148,29 @@ class Engine:
 def github(repo,path):
     import os
     if not REPO.fullmatch(repo):raise ValueError('Invalid repo')
+    item=bool(re.fullmatch(r'issues/[1-9][0-9]*',path))
     rows=[]
     for page in range(1,11):
-        headers={'Accept':'application/vnd.github+json','User-Agent':'Monolith-Studio-local','X-GitHub-Api-Version':'2022-11-28'}
+        headers={'Accept':'application/vnd.github+json','User-Agent':'Monolith-Studio-local','X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-cache'}
         if os.environ.get('MONOLITH_GITHUB_TOKEN'):headers['Authorization']='Bearer '+os.environ['MONOLITH_GITHUB_TOKEN']
-        req=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path+'&page='+str(page),headers=headers)
-        with urllib.request.urlopen(req,timeout=15) as res:
-            data=json.load(res);batch=data['workflow_runs'] if isinstance(data,dict) else data;rows.extend(batch);more='rel="next"' in res.headers.get('Link','')
+        suffix='' if item else ('&' if '?' in path else '?')+'page='+str(page)
+        req=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path+suffix,headers=headers)
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req,timeout=15) as res:
+                    data=json.load(res);more='rel="next"' in res.headers.get('Link','')
+                break
+            except urllib.error.HTTPError as exc:
+                if attempt==2 or not 500<=exc.code<=599:raise
+            except (urllib.error.URLError,TimeoutError):
+                if attempt==2:raise
+            time.sleep(2**attempt)
+        if item:
+            if not isinstance(data,dict):raise ValueError('Invalid issue response')
+            return data
+        batch=data.get('workflow_runs') if isinstance(data,dict) else data
+        if not isinstance(batch,list) or not all(isinstance(x,dict) for x in batch):raise ValueError('Invalid GitHub collection response')
+        rows.extend(batch)
         if not more:return rows
     raise ValueError('Pagination safety cap; previous snapshot retained')
+github.supports_issue_lookup=True

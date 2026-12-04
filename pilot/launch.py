@@ -9,6 +9,7 @@ from polling import Poller
 from coordination import CoordinationStudio,apply_reset
 from scene_pack import ScenePack
 from direction_c import apply_direction_c
+from art_receipt import record_batch01
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -65,6 +66,7 @@ def main():
         pack=ScenePack(root)
         if pack.project in packs:raise ValueError('Only one active scene pack per project')
         packs[pack.project]=pack
+    for pack in packs.values():record_batch01(engine,pack)
     app=create_app(engine,office=packs,poller=poller);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

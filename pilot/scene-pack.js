@@ -1,16 +1,17 @@
 /* Original layered scene player; animations are visual projections of recorded state. */
 window.MonolithScene=(()=>{
 let canvas,ctx,select,inspect,pack,images={},model,chosen,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[];
+function fit(){if(!pack||!canvas)return;const ratio=pack.size[0]/pack.size[1],top=Math.max(0,canvas.getBoundingClientRect().top),height=Math.max(120,window.innerHeight-top-18);canvas.style.width='min(100%, '+Math.floor(height*ratio)+'px)'}
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const id=a=>a.id||a.role;
 const present=a=>!a.role||Boolean(model.roles[a.role]);
 const assetURL=a=>'/scene-assets/'+encodeURIComponent(pack.id)+'/'+encodeURIComponent(a);
 function selectActor(a){if(a?.role&&model.roles[a.role])select(a.role);else if(a)inspect?.({id:id(a),name:a.name||id(a),portrait:actorPortrait(id(a),'neutral')})}
-function mount(c,onSelect,onInspect){canvas=c;ctx=c.getContext('2d');select=onSelect;inspect=onInspect;
+function mount(c,onSelect,onInspect){canvas=c;ctx=c.getContext('2d');select=onSelect;inspect=onInspect;window.addEventListener('resize',fit);new ResizeObserver(fit).observe(c.parentElement);
  c.addEventListener('click',e=>{if(!pack||!loaded)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*pack.size[0]/r.width,y=(e.clientY-r.top)*pack.size[1]/r.height;let h=[...hit].reverse().find(h=>x>=h.rect[0]&&y>=h.rect[1]&&x<h.rect[0]+h.rect[2]&&y<h.rect[1]+h.rect[3]);if(h){selectActor(h.actor);return}let hs=[...pack.hotspots].reverse().find(h=>x>=h.rect[0]&&y>=h.rect[1]&&x<h.rect[0]+h.rect[2]&&y<h.rect[1]+h.rect[3]);if(hs)selectActor(pack.actors.find(a=>present(a)&&(hs.role?a.role===hs.role:id(a)===hs.actor)))});
  c.addEventListener('keydown',e=>{if(!pack||!loaded||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;let a=pack.actors.filter(present);if(!a.length)return;e.preventDefault();let i=a.findIndex(x=>x.role===chosen),d=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1;selectActor(a[(i+d+a.length)%a.length])});
 }
-function suspend(){cancelAnimationFrame(frame);loadGeneration++;pack=null;loaded=false;images={};model=null;hit=[];runtimes.clear();lastTime=0}
+function suspend(){if(canvas){canvas.style.imageRendering='';canvas.style.width='';canvas.style.aspectRatio=''}cancelAnimationFrame(frame);loadGeneration++;pack=null;loaded=false;images={};model=null;hit=[];runtimes.clear();lastTime=0}
 function stateFor(role){if(!role)return 'idle';let t=MonolithOffice.taskFor(model,role);if(t?.observed_blocker)return 'blocked';if(t?.observed_delivery)return 'review';return MonolithOffice.stateFor(t)}
 function draw(t){
  if(!pack||!model)return;ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -35,7 +36,7 @@ function draw(t){
  if(motion)frame=requestAnimationFrame(draw)
 }
 function update(m,p,role){
- model=p;chosen=role;if(!pack||pack.id!==m.id||pack.project!==m.project){suspend();pack=m;model=p;chosen=role;g=MonolithMotion.graph(m.navigation);let gen=++loadGeneration;canvas.width=m.size[0];canvas.height=m.size[1];canvas.style.aspectRatio=m.size[0]+'/'+m.size[1];canvas.style.width='100%';draw(performance.now());
+ model=p;chosen=role;if(!pack||pack.id!==m.id||pack.project!==m.project){suspend();pack=m;model=p;chosen=role;g=MonolithMotion.graph(m.navigation);let gen=++loadGeneration;canvas.width=m.size[0];canvas.height=m.size[1];canvas.style.aspectRatio=m.size[0]+'/'+m.size[1];canvas.style.imageRendering=m.assets.some(a=>a.filter==='linear')?'auto':'pixelated';fit();draw(performance.now());
  Promise.all(m.assets.map(a=>new Promise((ok,fail)=>{let img=new Image();img.onload=()=>{if(img.naturalWidth!==a.size[0]||img.naturalHeight!==a.size[1])return fail(Error('asset dimensions'));if(gen===loadGeneration)images[a.id]=img;ok()};img.onerror=fail;img.src=assetURL(a.id)}))).then(()=>{if(gen===loadGeneration){loaded=true;draw(performance.now())}}).catch(()=>{if(gen===loadGeneration){ctx.fillStyle='#26362e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eee3ca';ctx.font='20px system-ui';ctx.fillText('Original scene load failed; use task desk.',20,40)}})
  }else if(!motion&&loaded)draw(performance.now());return {page:1,pages:1,task:MonolithOffice.taskFor(p,role),state:stateFor(role)}
 }
