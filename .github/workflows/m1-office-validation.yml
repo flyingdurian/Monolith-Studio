@@ -2,7 +2,7 @@ name: Monolith internal packaged runtime
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'work/mon-art-003-static-review']
     paths:
       - 'pilot/**'
       - '.github/workflows/m1-office-validation.yml'
@@ -34,10 +34,17 @@ jobs:
               z.extractall('/tmp/monolith-extracted')
           PY
           sha256sum /tmp/monolith-internal.zip
+      - name: Transfer public source-only package for private local art review
+        if: github.ref == 'refs/heads/work/mon-art-003-static-review'
+        uses: actions/upload-artifact@v4
+        with:
+          name: monolith-static-review-source
+          path: /tmp/monolith-internal.zip
+          retention-days: 1
       - name: Extracted package regression suite
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry
+          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review
           node test_motion.js
       - name: Browser dependencies (CI only)
         run: |

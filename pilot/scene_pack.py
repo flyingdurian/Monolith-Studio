@@ -63,4 +63,7 @@ class ScenePack:
         walk=m.get('walkable',[]);need(isinstance(walk,list) and len(walk)<=60 and all(isinstance(poly,list) and 3<=len(poly)<=100 and all(inside(p) for p in poly) for poly in walk),'walkable polygons')
         # Only sanitized metadata needed by browser; no filesystem paths, credentials or unrelated content.
         self.public=dict(id=m['id'],project=m['project'],size=m['size'],assets=[dict(id=a['id'],size=a['size'],filter=a['filter']) for a in assets],layers=layers,actors=actors,hotspots=hotspots,walkable=walk,navigation=nav,version=m['version'])
+        if m.get('review_mode')=='static-internal':
+            need(not nodes and not hotspots and all('frames' not in l for l in layers) and all(set(a['clips'])=={'idle'} and len(a['clips']['idle']['frames'])==1 and not a['clips']['idle'].get('loop',True) and 'home' not in a and 'destinations' not in a for a in actors),'static review must be stationary and single-frame')
+            self.public['review_mode']='static-internal'
         self.project=m['project']

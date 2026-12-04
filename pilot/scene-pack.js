@@ -25,11 +25,11 @@ function stateFor(role){if(!role)return 'idle';let t=MonolithOffice.taskFor(mode
 function draw(t){
  if(!pack||!model)return;ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!loaded){ctx.fillStyle='#26362e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eee3ca';ctx.font='20px system-ui';ctx.fillText('Loading validated original artwork…',20,40);return}
- const dt=lastTime?t-lastTime:0;lastTime=t;hit=[];
+ const animate=motion&&pack.review_mode!=='static-internal';const dt=lastTime?t-lastTime:0;lastTime=t;hit=[];
  let items=pack.layers.map(l=>({...l,kind:'layer',order:l.z}));
  for(let a of pack.actors.filter(present)){
    let m=runtimes.get(id(a));if(!m){m=MonolithMotion.create(a,g);runtimes.set(id(a),m)}
-   let s=stateFor(a.role);MonolithMotion.step(a,g,m,s,dt,t,motion);
+   let s=stateFor(a.role);MonolithMotion.step(a,g,m,s,dt,t,animate);
    let name=m.next?'walk':({working:'working',delivered:'delivery',review:'review',blocked:'blocked',accepted:'accepted',decision:'approval',submitted:'submitted',ready:'ready'})[s]||'idle';
    if(!a.clips[name])name='idle';let clip=a.clips[name];if(m.clipName!==name){m.clipName=name;m.clipStart=t}
    items.push({...a,kind:'actor',m,clip,order:MonolithMotion.depth(a,m)});
@@ -38,16 +38,16 @@ function draw(t){
  for(let a of items){
    let asset=a.kind==='layer'?a.asset:a.clip.asset,im=images[asset];if(!im)continue;
    ctx.imageSmoothingEnabled=pack.assets.find(x=>x.id===asset).filter==='linear';ctx.globalAlpha=a.opacity??1;
-   if(a.kind==='layer'){let src=a.frames?MonolithMotion.frameFor(a,t,motion).rect:[0,0,im.naturalWidth,im.naturalHeight];ctx.drawImage(im,...src,...a.rect);hit.push({kind:'layer',asset,source:src,rect:a.rect,opacity:a.opacity??1})}
-   else{let f=MonolithMotion.frameFor(a.clip,MonolithMotion.clipTime(a.clip,a.m,t),motion),[x,y,w,h]=f.rect,scale=a.scale,anchor=f.anchor||a.anchor,rect=[a.m.position[0]-anchor[0]*scale,a.m.position[1]-anchor[1]*scale,w*scale,h*scale];ctx.drawImage(im,x,y,w,h,...rect);hit.push({kind:'actor',actor:a,asset,source:f.rect,rect,opacity:a.opacity??1})}
+   if(a.kind==='layer'){let src=a.frames?MonolithMotion.frameFor(a,t,animate).rect:[0,0,im.naturalWidth,im.naturalHeight];ctx.drawImage(im,...src,...a.rect);hit.push({kind:'layer',asset,source:src,rect:a.rect,opacity:a.opacity??1})}
+   else{let f=MonolithMotion.frameFor(a.clip,MonolithMotion.clipTime(a.clip,a.m,t),animate),[x,y,w,h]=f.rect,scale=a.scale,anchor=f.anchor||a.anchor,rect=[a.m.position[0]-anchor[0]*scale,a.m.position[1]-anchor[1]*scale,w*scale,h*scale];ctx.drawImage(im,x,y,w,h,...rect);hit.push({kind:'actor',actor:a,asset,source:f.rect,rect,opacity:a.opacity??1})}
    ctx.globalAlpha=1;
  }
- if(motion)frame=requestAnimationFrame(draw)
+ if(animate)frame=requestAnimationFrame(draw)
 }
 function update(m,p,role){
  model=p;if(role!==chosen)chosenActor=m.actors.find(a=>a.role===role)?id(m.actors.find(a=>a.role===role)):null;chosen=role;if(!pack||pack.id!==m.id||pack.project!==m.project){suspend();pack=m;model=p;chosen=role;chosenActor=m.actors.find(a=>a.role===role)?id(m.actors.find(a=>a.role===role)):null;g=MonolithMotion.graph(m.navigation);let gen=++loadGeneration;canvas.width=m.size[0];canvas.height=m.size[1];canvas.style.aspectRatio=m.size[0]+'/'+m.size[1];canvas.style.imageRendering=m.assets.some(a=>a.filter==='linear')?'auto':'pixelated';fit();draw(performance.now());
  Promise.all(m.assets.map(a=>new Promise((ok,fail)=>{let img=new Image();img.onload=()=>{if(img.naturalWidth!==a.size[0]||img.naturalHeight!==a.size[1])return fail(Error('asset dimensions'));if(gen===loadGeneration)images[a.id]=img;ok()};img.onerror=fail;img.src=assetURL(a.id)}))).then(()=>{if(gen===loadGeneration){loaded=true;draw(performance.now())}}).catch(()=>{if(gen===loadGeneration){ctx.fillStyle='#26362e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eee3ca';ctx.font='20px system-ui';ctx.fillText('Original scene load failed; use task desk.',20,40)}})
- }else if(!motion&&loaded)draw(performance.now());return {page:1,pages:1,task:MonolithOffice.taskFor(p,role),state:stateFor(role)}
+ }else if((!motion||pack.review_mode==='static-internal')&&loaded)draw(performance.now());return {page:1,pages:1,task:MonolithOffice.taskFor(p,role),state:stateFor(role)}
 }
 function actorPortrait(ident,expression){let a=pack?.actors.find(x=>id(x)===ident),asset=a?.portraits?.[expression]||a?.portraits?.neutral;return asset?assetURL(asset):null}
 function portrait(role){let a=pack?.actors.find(x=>x.role===role),s=stateFor(role);return a?actorPortrait(id(a),s==='blocked'?'concerned':s==='accepted'?'pleased':'neutral'):null}
