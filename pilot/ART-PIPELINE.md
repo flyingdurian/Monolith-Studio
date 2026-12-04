@@ -1,3 +1,5 @@
+> M1.2 amendment: [ORIGINAL-ART.md](ORIGINAL-ART.md) supersedes upstream artwork/runtime dependence. MON-ART-001 original sprite contract remains valid.
+
 # Preliminary approved visual standard / production handoff
 
 Star Office UI is the visual foundation; original scene, furniture, cats, animation and Phaser remain. No Rainlight Lodge renderer. Keep warmth, material detail, cohesive perspective, restrained warm lighting, cute legible characters, in-world interaction props. Use conventional panels when clarity demands it. Original Monolith assets must be independently authored, not traced. Preserve Star Office UI Ring Hyacinth & Simon Lee code MIT notices and upstream asset restrictions; upstream art is limited to noncommercial learning/demo/idea sharing, ongoing operational use requires clarification. LimeZu guest sprites require original licence/credit. No restricted art is committed or bundled. No use of StarNet artwork.

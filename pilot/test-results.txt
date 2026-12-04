@@ -12,8 +12,12 @@ test_poll_rate_limit (test_m11.M11.test_poll_rate_limit) ... ok
 test_sync_dedupe (test_m11.M11.test_sync_dedupe) ... ok
 test_upgrade (test_m11.M11.test_upgrade) ... ok
 test_v11 (test_m11.M11.test_v11) ... ok
+test_already_registered_candidate (test_m12.M12.test_already_registered_candidate) ... ok
+test_migration (test_m12.M12.test_migration) ... ok
+test_own_project (test_m12.M12.test_own_project) ... ok
+test_preserve_manual_art (test_m12.M12.test_preserve_manual_art) ... ok
 
 ----------------------------------------------------------------------
-Ran 14 tests in 0.080s
+Ran 18 tests in 0.086s
 
 OK

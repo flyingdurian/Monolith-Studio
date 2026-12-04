@@ -1,14 +1,14 @@
 @echo off
 cd /d "%~dp0"
-if not exist .venv\Scripts\python.exe py -3.12 -m venv .venv
+where py >nul 2>&1
+if errorlevel 1 goto fallback
+py -3 launch.py
 if errorlevel 1 goto fail
-if not exist .office-installed (
- .venv\Scripts\python.exe launch.py --install-office
-) else (
- .venv\Scripts\python.exe launch.py
-)
+exit /b
+:fallback
+python launch.py
 if errorlevel 1 goto fail
 exit /b
 :fail
-echo Setup failed. Try .venv\Scripts\python.exe launch.py --desk-only
+echo Install Python 3.10 or newer, then double-click this launcher again.
 pause

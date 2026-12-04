@@ -1,0 +1,55 @@
+{
+  "schema": "monolith-assets/1",
+  "asset_id": "monolith.crew.interim",
+  "version": "0.2",
+  "path": "assets/crew-atlas.png",
+  "sha256": "9bce135b3ed319fdfadc8e5d498a3415480272886b2e2a012b4b27fcb72fe38e",
+  "source": "office.js: spriteSource, makeAtlas",
+  "provenance": "Original Monolith interim artwork authored in this checkpoint; no third-party art used.",
+  "license": "Project-owned original artwork; no third-party asset licence.",
+  "frame": [
+    32,
+    32
+  ],
+  "anchor": [
+    16,
+    32
+  ],
+  "atlas": [
+    768,
+    320
+  ],
+  "roles": [
+    "lead",
+    "art",
+    "audio",
+    "sim",
+    "qa",
+    "world",
+    "gameplay",
+    "director",
+    "pixel-art",
+    "generic"
+  ],
+  "states": [
+    {
+      "id": "idle",
+      "column": 0,
+      "frames": 8,
+      "duration_ms": 650
+    },
+    {
+      "id": "working",
+      "column": 8,
+      "frames": 8,
+      "duration_ms": 230
+    },
+    {
+      "id": "delivered",
+      "column": 16,
+      "frames": 8,
+      "duration_ms": 650
+    }
+  ],
+  "limits": "Interim low-frame-variety poses; original specialist art not yet received or approved. No claim of live execution."
+}
