@@ -1,0 +1,40 @@
+{
+  "assignment": "MON-ART-003",
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "archives": [
+    {
+      "id": "mon-art-003-b06-r3",
+      "stage": "portraits",
+      "bytes": 9671569,
+      "sha256": "ad56439ac0d9a27b1e2048ef67ee9117f3a95ee508aa6a0c8a7a5a4a2f34805a",
+      "files": 36,
+      "scope": "Nine 512x560 RGBA portraits; five prior exports byte-identical; four new Director/Kapi variants."
+    },
+    {
+      "id": "mon-art-003-b05-r7",
+      "stage": "animation",
+      "bytes": 1662089,
+      "sha256": "5472cba94725d26cba95c81b9b2e5f897b3b7ea8fe91e52330485ef9ebe428d9",
+      "files": 18,
+      "scope": "Isolated Kapi eye opening/closing attention loop; exact B04 resting frame; three distinct eye poses, four cells, 3440ms."
+    },
+    {
+      "id": "mon-art-003-b07-r1",
+      "stage": "interactions",
+      "bytes": 7166424,
+      "sha256": "816115bdfe1bb9eb5768165b4ad1c7cb057bf07981ae801a2012a881fdb3b71a",
+      "files": 17,
+      "scope": "Partial B07 grounding: three 128x40 RGBA contact shadows, placement metadata, before/after offline composites. No collision/navigation/hotspots."
+    }
+  ],
+  "lead_receipt": "pending",
+  "lead_prior_comments": [
+    7427139544,
+    7427144364
+  ],
+  "binding_rejection": [
+    "B05-r1",
+    "B05-r2"
+  ]
+}
