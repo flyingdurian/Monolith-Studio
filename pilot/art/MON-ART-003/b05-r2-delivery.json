@@ -1,0 +1,105 @@
+{
+  "assignment": "MON-ART-003",
+  "stage": "animation",
+  "revision": "mon-art-003-b05-r2",
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio/MON-ART-003/",
+  "archive": {
+    "filename": "mon-art-003-b05-r2.zip",
+    "bytes": 12712050,
+    "sha256": "e82d4637feba0e715e280e4d6d0e2f2623a6bfd2538c0ddf4a57f874809529ed",
+    "declared_files": 58,
+    "library_roundtrip": "verified"
+  },
+  "scene": {
+    "id": "hq-slice-003-b05-r2",
+    "sha256": "4d37d846b2268c05e137e97d5c2bd14e429a580516e0f230645845a841ed0481",
+    "size": [
+      1672,
+      941
+    ],
+    "textures": 13,
+    "actors": 3,
+    "compressed_bytes": 4242381,
+    "decoded_bytes": 12781432,
+    "navigation": "not activated"
+  },
+  "assets": [
+    {
+      "id": "creative-director-walk-r2",
+      "path": "exports/creative-director-walk-r2.png",
+      "frames": 12,
+      "unique_frames": 12,
+      "size": [
+        1536,
+        160
+      ],
+      "duration_ms": 1080,
+      "sha256": "e68f2c2a477a4dc232806effd517cf7e8b7e81ade194bfb3fa6ff36840ff4acf",
+      "anchor": [
+        64,
+        156
+      ],
+      "loop": true
+    },
+    {
+      "id": "lead-developer-walk-r2",
+      "path": "exports/lead-developer-walk-r2.png",
+      "frames": 12,
+      "unique_frames": 12,
+      "size": [
+        1536,
+        160
+      ],
+      "duration_ms": 1080,
+      "sha256": "804d73169dd4d520e74dc154f7f6444dc7a0278caa89ed061f7b5ab30fb4efce",
+      "anchor": [
+        64,
+        156
+      ],
+      "loop": true
+    },
+    {
+      "id": "kapi-walk-r2",
+      "path": "exports/kapi-walk-r2.png",
+      "frames": 12,
+      "unique_frames": 12,
+      "size": [
+        1536,
+        160
+      ],
+      "duration_ms": 1080,
+      "sha256": "d42015fdc90d3ddd476a65fa3d267ea715dffdcce214b9bfddad69eaa9f2c297",
+      "anchor": [
+        64,
+        156
+      ],
+      "loop": true
+    },
+    {
+      "id": "lead-developer-delivery-r2",
+      "path": "exports/lead-developer-delivery-r2.png",
+      "frames": 9,
+      "unique_frames": 9,
+      "size": [
+        1152,
+        160
+      ],
+      "duration_ms": 1660,
+      "sha256": "5d00125b9caad239b71299bba3269bb9883dbd7b34ffda3fb46bf555aba15e65",
+      "anchor": [
+        64,
+        156
+      ],
+      "loop": false
+    }
+  ],
+  "source_b03_sha256": "1cbf95e4ad16db911007b5833d93db8d5edaf6b536b5ce058d5fabef3aadfd2f",
+  "validation": {
+    "local_contract_checks": "pass",
+    "lead_cli": "not run",
+    "browser": "not run",
+    "lead_receipt": "pending"
+  },
+  "limitations": "Facing-limited articulated cutout proofs, not final directional animation. Human arms fixed in walk; no calibrated stride/runtime slide validation. Delivery is a forearm/document presentation with partially occluded grip, not full exchange. B02 occlusion refinement and B07 navigation pending."
+}
