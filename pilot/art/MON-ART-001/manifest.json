@@ -1,0 +1,231 @@
+{
+  "assignment": "MON-ART-001",
+  "status": "review candidate; not integrated",
+  "source_files": [
+    "source.json",
+    "export.py"
+  ],
+  "assets": [
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.prop.clipboard",
+      "path": "exports/clipboard.png",
+      "canvas_size": [
+        32,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 1,
+      "frame_order": [
+        0
+      ],
+      "frame_duration_ms": null,
+      "anchor": [
+        16,
+        29
+      ],
+      "layer": "tabletop overlay (placement pending)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "f5303176aaf8a434e1627bf3012c3add7679188cd000c3bc881046a9678cf6e0",
+      "limitations": "Static; tabletop anchor provisional; runtime placement/occlusion pending."
+    },
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.character.director.idle",
+      "path": "exports/director-idle.png",
+      "canvas_size": [
+        256,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 8,
+      "frame_order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "frame_duration_ms": 125,
+      "anchor": [
+        16,
+        32
+      ],
+      "layer": "character (candidate depth 2600)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "e5565619bcaa59b0faf1d7e205f2001b4edf4ccc0891b7c8ba1ae17d792ed214",
+      "limitations": "Idle only; four distinct poses plus holds; runtime comparison pending."
+    },
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.prop.inbox",
+      "path": "exports/inbox.png",
+      "canvas_size": [
+        32,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 1,
+      "frame_order": [
+        0
+      ],
+      "frame_duration_ms": null,
+      "anchor": [
+        16,
+        29
+      ],
+      "layer": "tabletop overlay (placement pending)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "063ae556fb1f4e2a52a5938a93189610b0e05cb526f50c44bd533269be73d33b",
+      "limitations": "Static; tabletop anchor provisional; runtime placement/occlusion pending."
+    },
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.prop.outbox",
+      "path": "exports/outbox.png",
+      "canvas_size": [
+        32,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 1,
+      "frame_order": [
+        0
+      ],
+      "frame_duration_ms": null,
+      "anchor": [
+        16,
+        29
+      ],
+      "layer": "tabletop overlay (placement pending)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "1bbe39f1d8700926e0dc596d1735acf43fd0ea1becfb583820a97314a490fea1",
+      "limitations": "Static; tabletop anchor provisional; runtime placement/occlusion pending."
+    },
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.prop.pending-paper",
+      "path": "exports/pending-paper.png",
+      "canvas_size": [
+        32,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 1,
+      "frame_order": [
+        0
+      ],
+      "frame_duration_ms": null,
+      "anchor": [
+        16,
+        29
+      ],
+      "layer": "tabletop overlay (placement pending)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "a0c3fe77e13120a4582a3ddc5ad20f85ea8c37331cc019e384b07f5aea0128e5",
+      "limitations": "Static; tabletop anchor provisional; runtime placement/occlusion pending."
+    },
+    {
+      "version": "0.1.0",
+      "palette": "source.json#palette",
+      "provenance": "PROVENANCE.md",
+      "license": "LicenseRef-Monolith-Project-Review-1.0 (pending owner ratification)",
+      "asset_id": "monolith.prop.stamp",
+      "path": "exports/stamp.png",
+      "canvas_size": [
+        32,
+        32
+      ],
+      "frame_size": [
+        32,
+        32
+      ],
+      "frame_count": 1,
+      "frame_order": [
+        0
+      ],
+      "frame_duration_ms": null,
+      "anchor": [
+        16,
+        29
+      ],
+      "layer": "tabletop overlay (placement pending)",
+      "scale": 4,
+      "filter": "nearest",
+      "sha256": "ef75a5618bf3879673c02b73ec1f7ffca0183bf33a591557ad3e3459afebc31d",
+      "limitations": "Static; tabletop anchor provisional; runtime placement/occlusion pending."
+    }
+  ],
+  "review_images": [
+    {
+      "path": "review/contact-1x.png",
+      "size": [
+        256,
+        72
+      ],
+      "sha256": "bb16afa8a50078d9bc45547cb97b6a9f60f65894cfdf140b01bf5c6c0c77946a"
+    },
+    {
+      "path": "review/contact-4x.png",
+      "size": [
+        1024,
+        288
+      ],
+      "sha256": "2d8c524218c2b81d4702fa40c77bd219e7b8de3d6114446e48a29a0f0d7f0187"
+    },
+    {
+      "path": "review/style-1x.png",
+      "size": [
+        128,
+        80
+      ],
+      "sha256": "c414942198d426a23d5b4ee1fead29eb578be4dfc152258892b078cbda0657a8"
+    },
+    {
+      "path": "review/style-4x.png",
+      "size": [
+        512,
+        320
+      ],
+      "sha256": "0f3f8be38103e3d1f7fbfefe9d31645b58400c6f8926971fe628a8b88c113078"
+    }
+  ]
+}

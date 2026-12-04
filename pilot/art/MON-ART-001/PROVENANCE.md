@@ -1,0 +1,3 @@
+# Provenance
+
+Original pixel clusters authored by ChatGPT acting as Monolith Studio Pixel Art Director on 2026-12-04, from the Director's MON-ART-001 brief. The editable source is a palette-indexed text pixel grid plus Python/Pillow export code. No reference image was imported, traced, sampled, or redistributed; no stock, upstream or third-party artwork and no paid service was used. Star Office UI is a qualitative benchmark only (warmth, coziness, density, readability, lighting and personality); the existing pipeline provides the technical format. The locally installed upstream scene was not available for direct visual comparison. No claim of exclusive copyright in AI-generated output is made.
