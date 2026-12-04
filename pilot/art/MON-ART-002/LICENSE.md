@@ -1,0 +1,3 @@
+# Rights status
+
+Original AI-generated outputs supplied for the user's personal noncommercial Monolith Studio review, modification and intended integration, subject to applicable law and OpenAI terms. Proposed designation LicenseRef-Monolith-Personal-Review; owner confirmation pending. No exclusive copyright or general third-party redistribution licence asserted by this contribution. Public repository owner should confirm intended distribution terms before wider release. No Star Office UI or LimeZu artwork intentionally imported or redistributed. No third-party art knowingly bundled. No external libraries or fonts bundled.
