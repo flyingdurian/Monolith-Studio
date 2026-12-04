@@ -1,0 +1,28 @@
+/* Pure presentation-only navigation; no workflow mutations. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MonolithMotion=api;})(typeof globalThis==='object'?globalThis:this,()=>{
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ function graph(nav){const nodes=new Map((nav?.nodes||[]).map(n=>[n.id,n.position])),adj=new Map([...nodes.keys()].map(k=>[k,[]]));for(const [a,b] of nav?.edges||[]){if(!nodes.has(a)||!nodes.has(b))continue;adj.get(a).push(b);adj.get(b).push(a)}return {nodes,adj}}
+ function route(g,start,end){if(!g.nodes.has(start)||!g.nodes.has(end))return null;let d=new Map([[start,0]]),prev=new Map(),q=new Set(g.nodes.keys());while(q.size){let u=[...q].sort((a,b)=>(d.get(a)??Infinity)-(d.get(b)??Infinity)||a.localeCompare(b))[0];if(!Number.isFinite(d.get(u)))break;q.delete(u);if(u===end){let p=[u];while(prev.has(u)){u=prev.get(u);p.unshift(u)}return p}for(let v of g.adj.get(u)){let cost=d.get(u)+dist(g.nodes.get(u),g.nodes.get(v));if(cost<(d.get(v)??Infinity)){d.set(v,cost);prev.set(v,u)}}}return null}
+ function create(a,g){let home=a.home&&g.nodes.has(a.home)?a.home:null;return {position:[...(home?g.nodes.get(home):a.position)],node:home,next:null,goal:home,path:[],state:null,clipStart:0,arrived:true,unreachable:false}}
+ function step(a,g,m,state,dt,now,motion=true){
+   const goal=a.destinations?.[state]||a.home||null;
+   if(m.state!==state){m.state=state;m.clipStart=now}
+   if(goal!==m.goal){m.goal=goal;m.path=[];m.unreachable=false}
+   if(!motion||!m.node||!goal||!a.clips.walk){return m}
+   let budget=Math.max(0,Math.min(dt,250))/1000*(a.speed||100);
+   // Retarget at the next authored node, never cut across a wall.
+   for(let i=0;i<=g.nodes.size&&budget>0;i++){
+     if(!m.next){
+       if(m.node===goal){if(!m.arrived)m.clipStart=now;m.arrived=true;break}
+       let p=route(g,m.node,goal);if(!p||p.length<2){m.unreachable=true;m.arrived=true;break}
+       m.path=p.slice(1);m.next=m.path.shift();m.arrived=false;m.clipStart=now;
+     }
+     let dest=g.nodes.get(m.next),d=dist(m.position,dest);
+     if(d<=budget+1e-8){m.position=[...dest];budget-=d;m.node=m.next;m.next=null;if(m.node===goal){m.arrived=true;m.clipStart=now;break}}
+     else{let f=budget/d;m.position=[m.position[0]+(dest[0]-m.position[0])*f,m.position[1]+(dest[1]-m.position[1])*f];budget=0}
+   }return m
+ }
+ function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),left=animate?(clip.loop===false?Math.min(Math.max(0,t),duration-1):Math.max(0,t)%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
+ function depth(a,m){return a.depth==='feet'?a.z+m.position[1]:a.z}
+ return {graph,route,create,step,frameFor,depth};
+});

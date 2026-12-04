@@ -8,6 +8,7 @@ from original_checkpoint import apply_m12, seed_monolith
 from polling import Poller
 from coordination import CoordinationStudio,apply_reset
 from scene_pack import ScenePack
+from direction_c import apply_direction_c
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -16,6 +17,7 @@ ROOT=Path(__file__).resolve().parent; PORT=19001
 
 def create_app(engine,office=None,fetch=github,poller=None):
     active=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
+    offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     def app(env,start):
         nonlocal active
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
@@ -40,12 +42,13 @@ def create_app(engine,office=None,fetch=github,poller=None):
             if method!='GET':return response({'error':'Read only'},'405 Method Not Allowed')
             if path=='/':return response((ROOT/'index.html').read_bytes(),'200 OK','text/html; charset=utf-8')
             if path=='/assets/crew-atlas.png':return response((ROOT/'assets/crew-atlas.png').read_bytes(),'200 OK','image/png')
-            if path=='/scene-pack.js':return response((ROOT/'scene-pack.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
-            if path.startswith('/scene-assets/') and office and active==office.project:
-                ident=path.split('/')[-1]
-                if ident in office.files:return response(office.files[ident],'200 OK','image/png')
+            if path in ('/scene-pack.js','/scene-motion.js'):return response((ROOT/path[1:]).read_bytes(),'200 OK','application/javascript; charset=utf-8')
+            if path.startswith('/scene-assets/'):
+                scene=offices.get(active);parts=path.split('/')
+                if scene and len(parts)==4 and parts[2]==scene.public['id'] and parts[3] in scene.files:return response(scene.files[parts[3]],'200 OK','image/png')
+                return response({'error':'Not found'},'404 Not Found')
             if path=='/office.js':return response((ROOT/'office.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
-            if path=='/api/view':return response(dict(project=engine.view(active),projects=engine.list(),token=nonce,office=False,scene=office.public if office and active==office.project else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+            if path=='/api/view':return response(dict(project=engine.view(active),projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -54,10 +57,15 @@ def create_app(engine,office=None,fetch=github,poller=None):
     return app
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,help='Optional validated local original artwork directory');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');args=a.parse_args()
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
-    apply_m12(engine);seed_monolith(engine);apply_reset(engine);poller=Poller(engine,github);app=create_app(engine,office=ScenePack(args.scene_pack) if args.scene_pack else None,poller=poller);poller.start()
+    apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);packs={}
+    for root in args.scene_pack:
+        pack=ScenePack(root)
+        if pack.project in packs:raise ValueError('Only one active scene pack per project')
+        packs[pack.project]=pack
+    app=create_app(engine,office=packs,poller=poller);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)
     with make_server('127.0.0.1',PORT,app,server_class=ThreadedServer) as srv:srv.serve_forever()
