@@ -1,14 +1,15 @@
-name: Monolith original local runtime
+name: Monolith internal packaged runtime
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'pilot/**'
       - '.github/workflows/m1-office-validation.yml'
 permissions:
   contents: read
 jobs:
-  original-runtime:
+  internal-runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -16,25 +17,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Coordination regression suite
-        working-directory: pilot
-        run: python -m unittest -v test_engine test_m11 test_m12
-      - name: Browser validation dependencies (CI only)
+      - name: Make and extract actual internal source package
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile,ZIP_DEFLATED
+          with ZipFile('/tmp/monolith-internal.zip','w',ZIP_DEFLATED) as z:
+              for p in sorted(Path('pilot').rglob('*')):
+                  if p.is_file() and '__pycache__' not in p.parts and 'local-data' not in p.parts:
+                      z.write(p,str(p))
+          with ZipFile('/tmp/monolith-internal.zip') as z:
+              assert z.testzip() is None
+              z.extractall('/tmp/monolith-extracted')
+          PY
+          sha256sum /tmp/monolith-internal.zip
+      - name: Extracted package regression suite
+        working-directory: /tmp/monolith-extracted/pilot
+        run: python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene
+      - name: Browser dependencies (CI only)
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
-      - name: Original office with real loopback HTTP and background GitHub sync
-        working-directory: pilot
+      - name: Real packaged runtime and read-only GitHub sync; synthetic native-size art compatibility
+        working-directory: /tmp/monolith-extracted/pilot
         run: |
-          mkdir -p /tmp/monolith-review
-          python launch.py --no-browser --data-dir /tmp/monolith-ci-data >/tmp/monolith.log 2>&1 &
+          python -c "from test_scene import fixture; fixture('/tmp/monolith-scene-fixture')"
+          python launch.py --no-browser --data-dir /tmp/monolith-ci-data --scene-pack /tmp/monolith-scene-fixture > /tmp/monolith.log 2>&1 &
           PID=$!
-          trap 'kill "$PID" || true; tail -60 /tmp/monolith.log' EXIT
+          trap 'kill "$PID" || true; tail -50 /tmp/monolith.log' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:19001/api/view >/dev/null && break; sleep 1; done
-          python smoke_visual.py --real --out /tmp/monolith-review
-          sha256sum /tmp/monolith-review/*.png
-      - uses: actions/upload-artifact@v4
-        with:
-          name: monolith-original-runtime-review
-          path: /tmp/monolith-review/*.png
-          retention-days: 1
+          python smoke_reset.py

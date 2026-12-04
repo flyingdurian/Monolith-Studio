@@ -1,0 +1,49 @@
+"""Versioned original-art scene contract; validate local assets before serving. No image-generation dependency."""
+import hashlib,json,struct,re,math
+from pathlib import Path
+from engine import REPO
+ID=re.compile(r'^[a-z][a-z0-9_.-]{0,79}$')
+
+def need(ok,msg):
+    if not ok:raise ValueError('Scene manifest: '+msg)
+def num(v):return type(v) in (int,float) and math.isfinite(v)
+def pair(v):return isinstance(v,list) and len(v)==2 and all(num(x) for x in v)
+def rect(v,w,h):return isinstance(v,list) and len(v)==4 and all(type(x)==int for x in v) and 0<=v[0]<w and 0<=v[1]<h and 0<v[2]<=w-v[0] and 0<v[3]<=h-v[1]
+def png_size(data):
+    need(len(data)>=33 and data[:8]==b'\x89PNG\r\n\x1a\n' and data[12:16]==b'IHDR','PNG required')
+    return list(struct.unpack('>II',data[16:24]))
+
+class ScenePack:
+    def __init__(self,root):
+        root=Path(root).resolve();m=json.loads((root/'scene.json').read_text(encoding='utf-8'));self.files={};self.root=root
+        need(m.get('version')=='1.0' and isinstance(m.get('project'),str) and REPO.fullmatch(m['project']),'version/project')
+        need(isinstance(m.get('id'),str) and ID.fullmatch(m['id']),'scene id')
+        size=m.get('size');need(pair(size) and all(type(x)==int and 320<=x<=4096 for x in size),'native dimensions 320..4096');w,h=size
+        assets=m.get('assets');need(isinstance(assets,list) and 1<=len(assets)<=128,'asset count');lookup={};total=0
+        for a in assets:
+            ident=a.get('id');need(isinstance(ident,str) and ID.fullmatch(ident) and ident not in lookup,'unique asset id')
+            path=a.get('path');need(isinstance(path,str) and not Path(path).is_absolute(),'relative asset path');p=(root/path).resolve();need(p.is_relative_to(root) and p.suffix.lower()=='.png' and p.is_file(),'asset path/format');size_on_disk=p.stat().st_size;total+=size_on_disk;need(size_on_disk<=24*1024*1024 and total<=96*1024*1024,'asset memory budget')
+            data=p.read_bytes();size=png_size(data);need(size==a.get('size') and all(0<x<=8192 for x in size) and size[0]*size[1]<=32*1024*1024,'PNG dimensions');need(hashlib.sha256(data).hexdigest()==a.get('sha256'),'SHA-256 mismatch '+ident)
+            need(a.get('filter') in ('nearest','linear') and all(isinstance(a.get(k),str) and a[k].strip() for k in ('license','provenance')),'filter and rights/provenance required')
+            self.files[ident]=data;lookup[ident]=a
+        def inside(p):return pair(p) and 0<=p[0]<=w and 0<=p[1]<=h
+        layers=m.get('layers');need(isinstance(layers,list) and 1<=len(layers)<=48,'layer count')
+        for l in layers:
+            need(l.get('asset') in lookup and rect(l.get('rect'),w,h) and num(l.get('z')),'layer asset/rect/z')
+            need(num(l.get('opacity',1)) and 0<=l.get('opacity',1)<=1,'layer opacity')
+        actors=m.get('actors');need(isinstance(actors,list) and len(actors)<=30,'actors');roles=set()
+        for a in actors:
+            role=a.get('role');need(isinstance(role,str) and ID.fullmatch(role) and role not in roles,'unique actor role');roles.add(role)
+            need(inside(a.get('position')) and num(a.get('z')) and num(a.get('scale')) and .1<=a['scale']<=8 and pair(a.get('anchor')),'actor transform')
+            clips=a.get('clips');need(isinstance(clips,dict) and 'idle' in clips and len(clips)<=12,'idle required')
+            for name,c in clips.items():
+                need(isinstance(name,str) and ID.fullmatch(name) and c.get('asset') in lookup,'clip name/asset');aw,ah=lookup[c['asset']]['size'];frames=c.get('frames');need(isinstance(frames,list) and 1<=len(frames)<=120,'clip frames')
+                for f in frames:
+                    need(rect(f.get('rect'),aw,ah) and type(f.get('ms'))==int and 16<=f['ms']<=10000,'frame rect/duration');need(0<=a['anchor'][0]<=f['rect'][2] and 0<=a['anchor'][1]<=f['rect'][3],'anchor outside frame')
+            portraits=a.get('portraits',{});need(isinstance(portraits,dict) and len(portraits)<=12 and all(isinstance(k,str) and ID.fullmatch(k) and v in lookup for k,v in portraits.items()),'portrait assets')
+        hotspots=m.get('hotspots',[]);need(isinstance(hotspots,list) and len(hotspots)<=60,'hotspots')
+        for x in hotspots:need(x.get('role') in roles and rect(x.get('rect'),w,h),'hotspot role/rect')
+        walk=m.get('walkable',[]);need(isinstance(walk,list) and len(walk)<=60 and all(isinstance(poly,list) and 3<=len(poly)<=100 and all(inside(p) for p in poly) for poly in walk),'walkable polygons')
+        # Only sanitized metadata needed by browser; no filesystem paths, credentials or unrelated content.
+        self.public=dict(id=m['id'],project=m['project'],size=m['size'],assets=[dict(id=a['id'],size=a['size'],filter=a['filter']) for a in assets],layers=layers,actors=actors,hotspots=hotspots,walkable=walk,version='1.0')
+        self.project=m['project']

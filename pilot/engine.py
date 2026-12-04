@@ -97,7 +97,7 @@ class Engine:
                     if kind=='issue' and x.get('pull_request'):continue
                     k=kind+':'+str(x.get('number',x.get('id')));r={'key':k,'kind':kind,'title':x.get('title',x.get('name','Issue comment')),'url':x.get('html_url'),'state':x.get('conclusion') or x.get('state') or x.get('status'),'updated':x.get('updated_at'),'merged':x.get('merged_at'),'body':str(x.get('body') or '')[:12000], 'head_sha':x.get('head_sha') or (x.get('head') or {}).get('sha'), 'draft':x.get('draft'), 'base':(x.get('base') or {}).get('ref')}
                     if kind=='comment':
-                        n=int(x['issue_url'].rsplit('/',1)[-1]);r['report']=parse_report(x.get('body'),repo,n)
+                        n=int(x['issue_url'].rsplit('/',1)[-1]);r['issue_number']=n;r['report']=parse_report(x.get('body'),repo,n)
                         if r['report'] and (r['report']['department'] not in p['roles'] or not any(t.get('work_order',t['id'])==r['report']['work_order'] and t['issue']==n and t['role']==r['report']['department'] for t in p['tasks'])):r['report']=None
                     records.append(r)
             with self.lock,self.db:

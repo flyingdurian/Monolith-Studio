@@ -1,0 +1,34 @@
+test_dependencies (test_engine.Test.test_dependencies) ... ok
+test_http (test_engine.Test.test_http) ... ok
+test_no_skip (test_engine.Test.test_no_skip) ... ok
+test_persist (test_engine.Test.test_persist) ... ok
+test_project_isolation (test_engine.Test.test_project_isolation) ... ok
+test_projection (test_engine.Test.test_projection) ... ok
+test_report (test_engine.Test.test_report) ... ok
+test_sync_failure_preserves (test_engine.Test.test_sync_failure_preserves) ... ok
+test_baseline (test_m11.M11.test_baseline) ... ok
+test_exact_candidate (test_m11.M11.test_exact_candidate) ... ok
+test_poll_rate_limit (test_m11.M11.test_poll_rate_limit) ... ok
+test_sync_dedupe (test_m11.M11.test_sync_dedupe) ... ok
+test_upgrade (test_m11.M11.test_upgrade) ... ok
+test_v11 (test_m11.M11.test_v11) ... ok
+test_already_registered_candidate (test_m12.M12.test_already_registered_candidate) ... ok
+test_migration (test_m12.M12.test_migration) ... ok
+test_own_project (test_m12.M12.test_own_project) ... ok
+test_preserve_manual_art (test_m12.M12.test_preserve_manual_art) ... ok
+test_approval_not_hold (test_reset.Reset.test_approval_not_hold) ... ok
+test_candidate_guard (test_reset.Reset.test_candidate_guard) ... ok
+test_complete_loop (test_reset.Reset.test_complete_loop) ... ok
+test_new_order_proposal (test_reset.Reset.test_new_order_proposal) ... ok
+test_persistence (test_reset.Reset.test_persistence) ... ok
+test_real_baseline (test_reset.Reset.test_real_baseline) ... ok
+test_anchor (test_scene.SceneTests.test_anchor) ... ok
+test_hash (test_scene.SceneTests.test_hash) ... ok
+test_invalid_frame (test_scene.SceneTests.test_invalid_frame) ... ok
+test_native_size_and_variable_frame (test_scene.SceneTests.test_native_size_and_variable_frame) ... ok
+test_path_escape (test_scene.SceneTests.test_path_escape) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 0.302s
+
+OK

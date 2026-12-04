@@ -1,3 +1,7 @@
+# Executive amendment — visual production reset
+
+M1.2 creatively rejected. See `../docs/ADR-002-visual-production-reset.md` and `SCENE-PACK.md` for the new flexible native-size contract. The following earlier dimensions are historical compatibility constraints, not production requirements. MON-ART-001 is a compatibility fixture; MON-ART-002 is the new art assignment.
+
 > M1.2 amendment: [ORIGINAL-ART.md](ORIGINAL-ART.md) supersedes upstream artwork/runtime dependence. MON-ART-001 original sprite contract remains valid.
 
 # Preliminary approved visual standard / production handoff

@@ -1,0 +1,27 @@
+import unittest,tempfile,json,hashlib,struct,zlib
+from pathlib import Path
+from scene_pack import ScenePack
+
+def png(w,h):
+ def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b)&0xffffffff)
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress((b'\x00'+b'\x44\x66\x77\xff'*w)*h))+chunk(b'IEND',b'')
+def fixture(root):
+ root=Path(root);root.mkdir(exist_ok=True,parents=True);a=[]
+ for ident,w,h in [('base',1600,900),('crew',256,128),('portrait',512,768)]:
+  b=png(w,h);p=root/(ident+'.png');p.write_bytes(b);a.append(dict(id=ident,path=p.name,size=[w,h],sha256=hashlib.sha256(b).hexdigest(),filter='nearest',license='test-only synthetic data',provenance='automated fixture, not production art'))
+ m=dict(version='1.0',id='test-pack',project='flyingdurian/Monolith-Studio',size=[1600,900],assets=a,layers=[dict(asset='base',rect=[0,0,1600,900],z=0)],actors=[dict(role='director',position=[400,650],anchor=[64,128],scale=1.5,z=100,clips={'idle':dict(asset='crew',frames=[dict(rect=[0,0,128,128],ms=200),dict(rect=[128,0,128,128],ms=200)])},portraits={'neutral':'portrait'})],hotspots=[dict(role='director',rect=[320,450,260,250])],walkable=[[[0,0],[1600,0],[1600,900],[0,900]]]);(root/'scene.json').write_text(json.dumps(m));return m
+class SceneTests(unittest.TestCase):
+ def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.m=fixture(self.root)
+ def tearDown(self):self.tmp.cleanup()
+ def write(self): (self.root/'scene.json').write_text(json.dumps(self.m))
+ def test_native_size_and_variable_frame(self):
+  s=ScenePack(self.root);self.assertEqual(s.public['size'],[1600,900]);self.assertEqual(s.public['actors'][0]['clips']['idle']['frames'][0]['rect'],[0,0,128,128]);self.assertEqual(s.project,'flyingdurian/Monolith-Studio');self.assertNotIn('path',s.public['assets'][0]);self.assertEqual(len(s.files),3)
+ def test_hash(self):
+  self.m['assets'][0]['sha256']='0'*64;self.write();self.assertRaises(ValueError,ScenePack,self.root)
+ def test_path_escape(self):
+  self.m['assets'][0]['path']='../secret.png';self.write();self.assertRaises(ValueError,ScenePack,self.root)
+ def test_invalid_frame(self):
+  self.m['actors'][0]['clips']['idle']['frames'][0]['rect']=[200,0,128,128];self.write();self.assertRaises(ValueError,ScenePack,self.root)
+ def test_anchor(self):
+  self.m['actors'][0]['anchor']=[64,200];self.write();self.assertRaises(ValueError,ScenePack,self.root)
+if __name__=='__main__':unittest.main()

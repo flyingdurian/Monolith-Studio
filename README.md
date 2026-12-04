@@ -1,3 +1,3 @@
 # Monolith Studio
 
-Personal, local-only AI workforce coordination. Current candidate: **M1.2 Original Identity**. English-only original pixel-art scene and preserved M1.1 engine. [Launch and limits](pilot/README.md) · [Original art pipeline](pilot/ORIGINAL-ART.md) · [MSRP 1.1](pilot/PROTOCOL-1.1.md). M0 root index is rejected history; M1.2 is the current implementation. No game repository edits.
+Local personal AI workforce coordination. **M1.2 creative acceptance rejected.** Engineering-only development continues; no Director playtest requested. See [ADR-002](docs/ADR-002-visual-production-reset.md), [internal checkpoint](pilot/README.md), and [original scene pack contract](pilot/SCENE-PACK.md). No restricted upstream artwork is required. STICKMAN: VANCOUVER read-only.
