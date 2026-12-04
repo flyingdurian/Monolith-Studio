@@ -1,0 +1,58 @@
+name: M1 local office validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/m1-office-validation.yml'
+      - 'pilot/**'
+permissions:
+  contents: read
+jobs:
+  local-visual-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install pinned upstream locally for ephemeral demonstration
+        working-directory: pilot
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -c 'from launch import install; install()'
+          .venv/bin/python -m pip install playwright
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Test SQLite, real GitHub sync and original office in Chromium
+        working-directory: pilot
+        run: |
+          .venv/bin/python -m unittest -v test_engine
+          .venv/bin/python launch.py --no-browser > /tmp/monolith-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true; tail -50 /tmp/monolith-server.log' EXIT
+          .venv/bin/python - <<'PY'
+          import json, time, urllib.request
+          from playwright.sync_api import sync_playwright
+          base='http://127.0.0.1:19001'
+          for _ in range(30):
+              try:
+                  m=json.load(urllib.request.urlopen(base+'/api/view',timeout=2)); break
+              except OSError: time.sleep(1)
+          else: raise RuntimeError('Local application did not boot')
+          assert m['office']
+          with sync_playwright() as p:
+              b=p.chromium.launch(headless=True)
+              page=b.new_page(viewport={'width':1600,'height':1000})
+              page.goto(base)
+              page.frame_locator('iframe').locator('canvas').wait_for(timeout=60000)
+              page.wait_for_timeout(6000)
+              frame=page.frames[1]
+              print('Original office canvas:',frame.locator('canvas').first.bounding_box())
+              assert frame.locator('canvas').first.is_visible()
+              # Screenshot stays on ephemeral runner; no restricted assets or screenshots are uploaded.
+              page.screenshot(path='/tmp/office-validation.png')
+              page.get_by_role('button',name='Art Director',exact=True).click()
+              page.get_by_role('button',name='Prepare prompt',exact=True).click()
+              assert 'ART-005' in page.locator('#tasks pre').inner_text()
+              page.get_by_role('button',name='Sync GitHub',exact=True).click()
+              page.wait_for_function("document.querySelector('#fresh').innerText.includes('Last local GitHub sync:')",timeout=90000)
+              print('Actual GitHub sync succeeded.')
+              b.close()
+          PY
