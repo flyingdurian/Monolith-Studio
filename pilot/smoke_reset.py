@@ -6,8 +6,8 @@ from playwright.async_api import async_playwright
 BASE='http://127.0.0.1:19001';PILOT='flyingdurian/stickman-vancouver';MON='flyingdurian/Monolith-Studio'
 async def main():
  async with async_playwright() as p:
-  b=await p.chromium.launch(headless=True);page=await b.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  await page.goto(BASE,wait_until='domcontentloaded');await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");await page.get_by_role('button',name='Open task desk',exact=True).click()
+  b=await p.chromium.launch(headless=True);page=await b.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR:',str(e),flush=True)))
+  await page.goto(BASE,wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");await page.get_by_role('button',name='Open task desk',exact=True).click()
   async def view():return await (await page.request.get(BASE+'/api/view')).json()
   v=await view();p0=v['project'];assert p0['repo']==PILOT;assert all(not t['eligible'] for t in p0['tasks'] if t.get('candidate_dependency'));assert next(c for c in p0['candidate_history'] if c['candidate']['version']=='Rainline Yard 01')['qa_reviewed'];assert not next(t for t in p0['tasks'] if t['id']=='ART-005')['eligible']
   ready=next((t for t in p0['tasks'] if t['id']=='ENGINE-011' and t['eligible']),None)
