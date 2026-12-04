@@ -23,6 +23,16 @@
    }return m
  }
  function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),left=animate?(clip.loop===false?Math.min(Math.max(0,t),duration-1):Math.max(0,t)%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
+ // Reverse paint-order selection: skip transparent pixels, stop at opaque foreground.
+ function pick(items,x,y,alpha){
+   for(let i=items.length-1;i>=0;i--){
+     const h=items[i],r=h.rect;if(x<r[0]||y<r[1]||x>=r[0]+r[2]||y>=r[1]+r[3])continue;
+     const a=alpha(h,x,y)*(h.opacity??1);
+     if(h.kind==='actor'&&a>=32)return h.actor;
+     if(h.kind==='layer'&&a>=240)return null;
+   }return null
+ }
+ function cycle(ids,chosen,delta){if(!ids.length)return null;let i=ids.indexOf(chosen);return ids[i<0?(delta<0?ids.length-1:0):(i+delta+ids.length)%ids.length]}
  function depth(a,m){return a.depth==='feet'?a.z+m.position[1]:a.z}
- return {graph,route,create,step,frameFor,depth};
+ return {graph,route,create,step,frameFor,depth,pick,cycle};
 });

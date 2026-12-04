@@ -28,11 +28,15 @@ async def main():
   assert await page.locator('#characterName').inner_text()=='Companion fixture'
   await page.wait_for_function("document.getElementById('characterPortrait').naturalWidth===512")
   await page.locator('#characterClose').click()
+  await canvas.focus();await canvas.press('ArrowRight');assert await page.evaluate("MonolithScene.selectedActor()")=='director'
+  await canvas.focus();await canvas.press('ArrowLeft');assert await page.evaluate("MonolithScene.selectedActor()")=='companion'
+  assert await page.locator('#characterInfo').is_visible();await page.locator('#characterClose').click()
+  print('Browser fixture: keyboard cycles independent companion identity',flush=True)
   # Isolated CI database: simulate recorded manual submission and working state, not actual agent activity.
   async def local_transition(state):
    v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})
    assert r.ok,await r.text()
-  await local_transition('submitted');await local_transition('working')
+  await local_transition('ready');await local_transition('submitted');await local_transition('working')
   await page.reload(wait_until='domcontentloaded')
   await page.wait_for_function("MonolithScene.ready() && MonolithScene.positions()['art-fixture']?.clip==='walk'",timeout=15000)
   await page.wait_for_function("MonolithScene.positions()['art-fixture']?.arrived && MonolithScene.positions()['art-fixture']?.position[0]===1200 && MonolithScene.positions()['art-fixture']?.clip==='working'",timeout=10000)

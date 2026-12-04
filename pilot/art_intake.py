@@ -2,6 +2,7 @@
 import argparse,hashlib,json,re,stat,tempfile,zipfile
 from pathlib import Path,PurePosixPath
 from scene_pack import ScenePack,png_size
+from art_decisions import DECISIONS
 
 MAX_BYTES=160*1024*1024
 SHA=re.compile(r'^[0-9a-f]{64}$')
@@ -72,7 +73,7 @@ def intake(archive,expected_sha,store):
                 runtime=json.loads((root/'scene.json').read_text(encoding='utf-8'))
                 require(all(a['path'] in listed for a in runtime['assets']),'Runtime texture not declared in batch')
             (root/'archive.zip').write_bytes(payload)
-            receipt={'assignment':'MON-ART-003','id':ident,'stage':stage,'archive_sha256':expected_sha,'files_verified':len(rows),'runtime_scene_validated':bool(validated),'scene_size':validated.public['size'] if validated else None,'actor_count':len(validated.public['actors']) if validated else None,'creative_status':'review-only','browser_review':'not_run','activation':'not automatic'}
+            receipt={'assignment':'MON-ART-003','id':ident,'stage':stage,'archive_sha256':expected_sha,'files_verified':len(rows),'runtime_scene_validated':bool(validated),'scene_size':validated.public['size'] if validated else None,'actor_count':len(validated.public['actors']) if validated else None,'creative_status':DECISIONS.get(expected_sha,{}).get('creative_status','review-only'),'browser_review':'not_run','activation':'not automatic'}
             (root/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
             root.rename(target)
         return receipt,target

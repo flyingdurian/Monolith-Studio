@@ -1,6 +1,7 @@
 """Pinned, verified partial-art receipts; never overall delivery or creative acceptance."""
 from art_batch01 import ORIGINAL_SHA,SCENE_SHA,PROJECT,digest
 from engine import NOW
+from art_decisions import DECISIONS
 
 B05_SHA='a4e3b0329eb0173664639540b5d83ad58c7070c0dbb662e1f680e5a4469f50bd'
 B05_SCENE_SHA='030acb941d73405b3b693fb6b0062e7d91b07bbef3bcd6c24940b901dfcd755a'
@@ -21,10 +22,10 @@ def record_art_pack(engine,pack):
         if not t:return False
         receipts=t.setdefault('partial_art_receipts',{})
         if sha in receipts:return True
-        receipts[sha]=dict(stage=stage,archive_sha256=sha,source_commit=commit,url='https://github.com/'+PROJECT+'/pull/6',validation='exact archive and native scene validated locally',creative_status='review-only')
+        receipts[sha]=dict(stage=stage,archive_sha256=sha,source_commit=commit,url='https://github.com/'+PROJECT+'/pull/6',validation='exact archive and native scene validated locally',creative_status=DECISIONS.get(sha,{}).get('creative_status','review-only'))
         if not any(u.endswith('/pull/6') for u in t['refs']):t['refs'].append('https://github.com/'+PROJECT+'/pull/6')
         # Preserve manually recorded decisions and do not replace a newer receipt with an older scope.
-        if 'director local record' not in t.get('source','') and t['state'] in ('ready','unknown') and (sha==B05_SHA or B05_SHA not in receipts):
+        if 'director local record' not in t.get('source','') and t['state'] in ('ready','unknown') and not t.get('art_dispositions') and sha not in DECISIONS and (sha==B05_SHA or B05_SHA not in receipts):
             t.update(state='unknown',note=stage+' verified and installed: '+note+' Private agent execution unknown.',source='verified partial local art receipt',at=NOW())
             t.setdefault('dimensions',{}).update(assignment='unknown',validation_outcome='partial',integration='partial',creative_acceptance='pending',readiness='await_delivery')
         engine.event(PROJECT,'partial art receipt','MON-ART-003 '+stage+' verified; entire production assignment remains open; no creative acceptance.')

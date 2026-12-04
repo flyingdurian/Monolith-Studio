@@ -10,6 +10,7 @@ from coordination import CoordinationStudio,apply_reset
 from scene_pack import ScenePack
 from direction_c import apply_direction_c
 from art_receipt import record_batch01
+from art_decisions import apply_art_decisions,check_runtime_pack
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -19,6 +20,7 @@ ROOT=Path(__file__).resolve().parent; PORT=19001
 def create_app(engine,office=None,fetch=github,poller=None):
     active=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
+    for pack in offices.values():check_runtime_pack(pack)
     def app(env,start):
         nonlocal active
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
@@ -63,10 +65,11 @@ def main():
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);packs={}
     for root in args.scene_pack:
-        pack=ScenePack(root)
+        pack=ScenePack(root);check_runtime_pack(pack)
         if pack.project in packs:raise ValueError('Only one active scene pack per project')
         packs[pack.project]=pack
     for pack in packs.values():record_batch01(engine,pack)
+    apply_art_decisions(engine)
     app=create_app(engine,office=packs,poller=poller);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)
