@@ -28,6 +28,21 @@ class StaticReview(unittest.TestCase):
    a,b=asset('lead-developer-concerned',512,560,dict(actor='lead-developer',expression='concerned'));pa.append(a);pc[a['path']]=b
    mc['miniatures.json']=json.dumps(dict(static_only=True,assets=ma)).encode();pc['portraits.json']=json.dumps(dict(assets=pa)).encode()
    for ident,stage,contents in [('mon-art-003-b04-r1','miniatures',mc),('mon-art-003-b06-r1','portraits',pc)]:sources[ident]=make_batch(reg,root,ident,stage,contents)
+   # Test source-only grounding with exact source hashes and provisional positions.
+   shadows=[];sc={}
+   for ident,(pos,_,_) in PLACEMENTS.items():
+    a,b=asset(ident+'-contact',128,40,dict(actor=ident,position=pos,scale=1,anchor=[64,20],rect=[pos[0]-64,pos[1]-20,128,40],z=pos[1]-1));shadows.append(a);sc[a['path']]=b
+   g=dict(assets=shadows,source_archive_hashes={'B02-r2':sources['mon-art-003-b02-r1'],'B04-r1':sources['mon-art-003-b04-r1']})
+   sc['grounding.json']=json.dumps(g).encode();grounded=dict(sources);grounded['mon-art-003-b07-r1']=make_batch(reg,root,'mon-art-003-b07-r1','interactions',sc)
+   out_g=root/'grounded';compose(reg,out_g,1,grounded);p_g=ScenePack(out_g)
+   self.assertEqual(len(p_g.files),11);self.assertEqual(len(p_g.public['layers']),4)
+   self.assertEqual([l['z'] for l in p_g.public['layers'][-3:]],[504,499,534]);self.assertEqual(p_g.public['navigation'],{'nodes':[],'edges':[]})
+   with self.assertRaisesRegex(ValueError,'100%'):compose(reg,root/'wrong-scale',.85,grounded)
+   compose(reg,root/'unshadowed',.85,grounded,include_grounding=False);self.assertEqual(len(ScenePack(root/'unshadowed').files),8)
+   # Altered shadow metadata in installed files must fail registry integrity checks.
+   installed=reg.root('mon-art-003-b07-r1')/'grounding.json';original=installed.read_bytes();g['assets'][0]['z']=0;installed.write_text(json.dumps(g))
+   with self.assertRaises(ValueError):compose(reg,root/'tampered',1,grounded)
+   installed.write_bytes(original)
    out=root/'review';ev=compose(reg,out,.85,sources);p=ScenePack(out)
    self.assertEqual(p.public['review_mode'],'static-internal');self.assertEqual(len(p.files),8);self.assertEqual(p.public['actors'][1]['portraits'],{'neutral':'lead-developer-neutral','concerned':'lead-developer-concerned'});self.assertEqual(len(p.public['actors']),3);self.assertEqual(p.public['actors'][0]['scale'],.85);self.assertNotIn('role',p.public['actors'][2]);self.assertEqual(ev['creative_status'],'review-only');self.assertEqual(reg.selections(),[])
    self.assertTrue(all(len(a['clips']['idle']['frames'])==1 for a in p.public['actors']))
