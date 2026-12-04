@@ -13,10 +13,13 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Install pinned upstream locally for ephemeral demonstration
         working-directory: pilot
         run: |
-          python3 -m venv .venv
+          python -m venv .venv
           .venv/bin/python -c 'from launch import install; install()'
           .venv/bin/python -m pip install playwright
           .venv/bin/python -m playwright install --with-deps chromium

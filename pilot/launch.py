@@ -6,11 +6,13 @@ from engine import Engine, github, TRANS
 ROOT=Path(__file__).resolve().parent; UP=ROOT/'.star-office-ui'; PIN='f29c107e9728a72f2635f10b4e8203b29b37221d'; PORT=19001
 
 def install():
+    if not (3,10)<=sys.version_info[:2]<=(3,12):raise SystemExit("Use Python 3.12 (upstream pinned Pillow dependency).")
     UP.mkdir(exist_ok=True)
     subprocess.run(['git','-C',str(UP),'init'],check=True)
     subprocess.run(['git','-C',str(UP),'fetch','--depth=1','https://github.com/ringhyacinth/Star-Office-UI.git',PIN],check=True)
     subprocess.run(['git','-C',str(UP),'checkout','--detach',PIN],check=True)
-    subprocess.run([sys.executable,'-m','pip','install','-r',str(UP/'backend/requirements.txt')],check=True)
+    subprocess.run([sys.executable,'-m','pip','install','-r',str(UP/'backend/requirements.txt'),'--only-binary=:all:'],check=True)
+    (ROOT/'.office-installed').write_text(PIN)
 
 def load_office():
     if not (UP/'backend/app.py').exists():return None
