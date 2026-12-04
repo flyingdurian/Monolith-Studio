@@ -1,0 +1,52 @@
+{
+  "assignment": "MON-ART-002",
+  "version": "0.2.0",
+  "status": "draft; review derivatives only",
+  "source_archive": {
+    "filename": "MON-ART-002-v0.2.0.zip",
+    "sha256": "71812ddf21442972374a0b894079d44ba9f4face0043f71b31a5d4550d49a523",
+    "committed": false
+  },
+  "assets": [
+    {
+      "path": "repo-preview/A-static-strip.png",
+      "sha": "d1fc334613a597a51a5462247bb2a3c3e57d0e41",
+      "sha256": "88379c9dfba836c4983a38960263613475ad2d783a62ed217c92c496c2818e1e",
+      "size": [
+        192,
+        128
+      ],
+      "format": "indexed PNG with alpha; two 96×128 cells; director, developer",
+      "status": "quantized review derivative; separate static characters, not animation",
+      "provenance": "PROVENANCE.md",
+      "license": "LICENSE.md"
+    },
+    {
+      "path": "repo-preview/BC-portrait-compact.jpg",
+      "sha": "02b813cbfdea6ded6389951fbe5837d5e69f043d",
+      "sha256": "3f1614f84597df37d501119fd3e17ad40b70989be4660ad0c7a5a3b37309e60b",
+      "size": [
+        72,
+        36
+      ],
+      "format": "JPEG",
+      "status": "lossy portrait contact thumbnail only",
+      "provenance": "PROVENANCE.md",
+      "license": "LICENSE.md"
+    },
+    {
+      "path": "repo-preview/ABC-office-mini.jpg",
+      "sha": "503d1915101af2939e77ed4e942ac3108fdea310",
+      "sha256": "cbaa7d42859c4658a4c8fea37a3fa9ce59d32b647e0b8cf71aa2a39311ae7834",
+      "size": [
+        120,
+        110
+      ],
+      "format": "JPEG",
+      "status": "lossy three-scene contact thumbnail only; A/B/C top to bottom",
+      "provenance": "PROVENANCE.md",
+      "license": "LICENSE.md"
+    }
+  ],
+  "animation": "none; static cells are distinct characters"
+}
