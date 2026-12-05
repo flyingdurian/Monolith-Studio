@@ -11,6 +11,7 @@ Dependencies: ${t.deps.join(', ')||'None recorded; confirm with lead'}\nReturn e
  for(const req of desk.unreconciled_claims)a.append(el('p','Unreconciled claim: '+req.task),link('Claim source',req.url));
  root.append(a);if(w.completed?.length){root.append(el('h3','Previous assignments'));for(const x of w.completed){let c=el('article','');c.append(el('b',x.action+' · '+(x.result?.status||'unreconciled')),el('p',x.result?.detail||''));if(x.result)c.append(link('Exact result evidence',x.result.evidence));root.append(c)}}root.append(el('h3','Blocked dependencies'));
  for(const b of w.blocked)root.append(el('p',b.id+' · '+b.reason),link('Gate evidence',b.evidence));
+ if(w.report_inbox?.length){root.append(el('h3','Specialist report inbox'));for(const x of w.report_inbox){let c=el('article','');c.append(el('b',x.action+' · '+x.outcome+' · unverified claim'),el('p',x.summary),el('small',x.artifact?x.artifact.name+' · '+x.artifact.bytes+' bytes · SHA256 '+x.artifact.sha256:'No artifact declared'),el('p',x.conflicting_claims?'Conflicting report claims; Lead must reconcile.':x.dispatch_confirmed?'Await independent verification.':'Dispatch not recorded; verify before action.'),link('Exact report',x.url));root.append(c)}}
  root.append(el('b',w.director_next))
 }
 function renderDirectorRouting(){

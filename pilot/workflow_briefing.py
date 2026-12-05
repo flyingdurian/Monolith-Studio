@@ -1,4 +1,5 @@
 """Read-only evidence-aware coordination and approval-prop projection."""
+import json,re,hashlib
 PROJECT='flyingdurian/Monolith-Studio'
 BASE='https://github.com/'+PROJECT+'/issues/4#issuecomment-'
 def approval_desk(p):
@@ -14,6 +15,34 @@ def approval_desk(p):
         pending.append(entry)
     claims=[dict(task=s['task'],url=s.get('url'),detail=s['detail']) for s in p.get('signals',{}).values() if s.get('kind')=='approval_request' and not s.get('acknowledged')]
     return {'visual_state':'pending-review' if pending else 'normal','recorded_requests':pending,'held_requests':held,'unreconciled_claims':claims,'notice':'Recorded request indicator only; opening or previewing a document does not approve it.'}
+def report_inbox(p,h):
+    """Observe exact, current-plan reports from canonical issue comments only.
+    Never dispatch, validate files, close assignments, accept or integrate."""
+    current={a['id']:a for a in h['parallel']}
+    candidates={}
+    for row in p.get('records',[]):
+        url=str(row.get('url',''))
+        if row.get('kind')!='comment' or not re.fullmatch(re.escape(BASE)+r'[0-9]+',url):continue
+        blocks=re.findall(r'(?:^|\n)'+chr(96)*3+r'monolith-handoff[ \t]*\n(.*?)\n'+chr(96)*3+r'(?:\n|$)',str(row.get('body','')),re.S)
+        if len(blocks)!=1 or len(blocks[0])>8192:continue
+        try:x=json.loads(blocks[0])
+        except (ValueError,TypeError):continue
+        if not isinstance(x,dict) or set(x)!={'version','plan','action','outcome','artifact','summary'} or x.get('version')!='1.0' or x.get('plan')!=h['id']:continue
+        action=x.get('action');a=current.get(action) if isinstance(action,str) else None
+        if not a or a.get('reconciled_result'):continue
+        if x['outcome'] not in ('delivered','blocked') or not isinstance(x['summary'],str) or not x['summary'].strip() or len(x['summary'])>1000:continue
+        f=x['artifact']
+        if f is None:
+            if x['outcome']!='blocked':continue
+        elif not isinstance(f,dict) or set(f)!={'name','sha256','bytes'} or not isinstance(f['name'],str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,199}',f['name']) or not isinstance(f['sha256'],str) or not re.fullmatch(r'[a-f0-9]{64}',f['sha256']) or type(f['bytes']) is not int or not 0<f['bytes']<=200*1024*1024:continue
+        digest=hashlib.sha256(json.dumps(x,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        item={'action':action,'outcome':x['outcome'],'artifact':f,'summary':x['summary'],'url':url,'claim_sha256':digest,'dispatch_confirmed':bool(a.get('manual_record')),'status':'unverified-claim'}
+        candidates.setdefault(action,{})[digest]=item
+    out=[]
+    for action,items in sorted(candidates.items()):
+        for x in items.values():out.append({**x,'conflicting_claims':len(items)>1})
+    return out
+
 def briefing(p,h):
     if p['repo']!=PROJECT or h is None:return None
     lanes=[]
@@ -21,6 +50,8 @@ def briefing(p,h):
         record=a.get('manual_record');result=a.get('reconciled_result')
         lanes.append(dict(id=a['id'],owner=a.get('owner','Pixel Art Director' if a['id']=='ART-B' else 'Character Animator capability trial'),status=result['status'] if result else 'prompt-sent-result-pending' if record else 'dispatch-needed',evidence=result['evidence'] if result else record.get('evidence',h['evidence']) if record else h['evidence'],next_action=result['detail'] if result else 'Lead reviews individual delivery or blocker' if record else 'Director manually submits existing prompt',private_execution='unknown'))
     lanes.append(dict(id='ENG-B',owner='Lead Developer',status='checkpoint-implemented',evidence=BASE+'7431541181',next_action='Continue independent engineering; reconcile exact incoming results',private_execution='not tracked'))
+    inbox=report_inbox(p,h)
     waiting=h.get('awaiting_results',[])
     next_action='Send only the remaining authorized prompts, then return to Lead immediately.' if not h['all_sent'] else 'Notify Lead on result or blocker: '+', '.join(waiting)+'. Independent engineering need not wait.' if waiting else 'All current results reconciled. Return to Lead for next independent engineering work; no resend.'
-    return {'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
+    if inbox:next_action='Send Lead the report evidence for reconciliation; do not treat claims as verified or resend prompts.'
+    return {'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}

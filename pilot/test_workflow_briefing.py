@@ -1,6 +1,6 @@
-import unittest,copy
+import unittest,copy,json
 from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
-from workflow_briefing import approval_desk,briefing,PROJECT
+from workflow_briefing import approval_desk,briefing,report_inbox,PROJECT
 from test_reset import Reset,PILOT
 class WorkflowBriefing(unittest.TestCase):
  def setUp(self):
@@ -28,6 +28,15 @@ class WorkflowBriefing(unittest.TestCase):
   n=self.e.view(PROJECT)['unread'];apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
   h=record_sent(self.e,PROJECT,h['revision'],'ART-D');self.assertEqual(h['awaiting_results'],['ART-D']);self.assertTrue(h['all_sent'])
   self.assertEqual(briefing(self.e.view(PROJECT),h)['lanes'][0]['status'],'prompt-sent-result-pending')
+ def test_untrusted_report_inbox(self):
+  apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e)
+  h=handoff_view(self.e,PROJECT);h=record_sent(self.e,PROJECT,h['revision'],'ART-D')
+  p=self.e.view(PROJECT);x=dict(version='1.0',plan=h['id'],action='ART-D',outcome='delivered',artifact=dict(name='test.zip',sha256='a'*64,bytes=100),summary='test-only claim')
+  def row(x,n=1,url=None):return dict(kind='comment',url=url or 'https://github.com/'+PROJECT+'/issues/4#issuecomment-'+str(n),body=chr(96)*3+'monolith-handoff\n'+json.dumps(x)+'\n'+chr(96)*3)
+  p['records']=[row(x),row(x,2),row({**x,'plan':'old'},3),row({**x,'artifact':None},4),row(x,5,'https://github.com/'+PROJECT+'/issues/3#issuecomment-5')]
+  before=copy.deepcopy(p);a=report_inbox(p,h);self.assertEqual(len(a),1);self.assertEqual(a[0]['status'],'unverified-claim');self.assertEqual(p,before);self.assertEqual(handoff_view(self.e,PROJECT)['awaiting_results'],['ART-D'])
+  p['records'].append(row({**x,'summary':'different report'},6));self.assertTrue(all(q['conflicting_claims'] for q in report_inbox(p,h)))
+  p['records']=[row({**x,'outcome':'blocked','artifact':None})];self.assertEqual(report_inbox(p,h)[0]['outcome'],'blocked')
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

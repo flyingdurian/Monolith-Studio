@@ -87,4 +87,6 @@ def install_plan(engine,plan):
 
 def apply_followup_plan(engine):
     record_result(engine,PLAN['project'],revision(),'ART-B',ART_B_RESULT)
-    install_plan(engine,NEXT_PLAN)
+    with engine.lock:
+        p=engine.get(PLAN['project'])
+        if revision(NEXT_PLAN) not in p.get('director_prior_plans',{}):install_plan(engine,NEXT_PLAN)
