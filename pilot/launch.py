@@ -16,13 +16,14 @@ from art_registry import Registry
 from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result,apply_art_f_result
 from workflow_briefing import briefing
 from studio_layout import requirements
+from atelier_preview import AtelierPreview
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None):
     default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for pack in offices.values():check_runtime_pack(pack)
@@ -62,6 +63,11 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path=='/':return response((ROOT/'index.html').read_bytes(),'200 OK','text/html; charset=utf-8')
             if path=='/assets/crew-atlas.png':return response((ROOT/'assets/crew-atlas.png').read_bytes(),'200 OK','image/png')
             if path in ('/scene-pack.js','/scene-motion.js','/studio_overview.js'):return response((ROOT/path[1:]).read_bytes(),'200 OK','application/javascript; charset=utf-8')
+            if path.startswith('/atelier-assets/'):
+                with engine.lock:project=engine.get(active)
+                parts=path.split('/')
+                content=atelier.asset(project,parts[2]) if atelier and len(parts)==3 else None
+                return response(content,'200 OK','image/png') if content is not None else response({'error':'Not found'},'404 Not Found')
             if path.startswith('/scene-assets/'):
                 scene=offices.get(active);parts=path.split('/')
                 if scene and len(parts)==4 and parts[2]==scene.public['id'] and parts[3] in scene.files:return response(scene.files[parts[3]],'200 OK','image/png')
@@ -74,7 +80,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path=='/api/view':
                 with engine.lock:
                     p=engine.view(active);h=handoff_view(engine,active)
-                    return response(dict(offline=offline,studio_layout=requirements(p,offices[active].public if active in offices else None),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    return response(dict(offline=offline,atelier_preview=atelier.view(p) if atelier else None,studio_layout=requirements(p,offices[active].public if active in offices else None),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -91,7 +97,7 @@ def bind_server():
         raise
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
@@ -116,7 +122,8 @@ def run_server(args,srv):
     apply_layout_dispatch(engine)
     apply_qa_a_result(engine)
     apply_art_f_result(engine)
-    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project)
+    atelier=AtelierPreview(args.atelier_preview) if args.atelier_preview else None
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier)
     srv.set_app(app)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'

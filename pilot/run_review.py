@@ -17,7 +17,7 @@ def verify(root):
         b=p.read_bytes()
         if len(b)!=row['bytes'] or hashlib.sha256(b).hexdigest()!=row['sha256']:raise ValueError('File integrity mismatch: '+name)
     # Prevent unlisted executable/module or scene files from silently joining runtime.
-    for base in ('pilot','headquarters'):
+    for base in ('pilot','headquarters','atelier'):
         for p in (root/base).rglob('*'):
             if p.is_file() and '__pycache__' not in p.parts and p.relative_to(root).as_posix() not in files:raise ValueError('Unexpected runtime file: '+str(p.relative_to(root)))
     return m
@@ -29,6 +29,7 @@ def main():
     print('Verified private review package: '+m['source_revision'],flush=True)
     if a.verify_only:return
     cmd=[sys.executable,'-B',str(ROOT/'pilot/launch.py'),'--offline','--initial-project',m['project'],'--scene-pack',str(ROOT/'headquarters'),'--data-dir',str(ROOT/'local-data')]
+    if m.get('atelier_preview') is True:cmd.extend(['--atelier-preview',str(ROOT/'atelier')])
     if a.no_browser:cmd.append('--no-browser')
     raise SystemExit(subprocess.call(cmd,cwd=ROOT/'pilot'))
 if __name__=='__main__':main()
