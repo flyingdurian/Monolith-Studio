@@ -46,6 +46,13 @@ class ScenePack:
             need(isinstance(a.get('name',ident),str) and 0<len(a.get('name',ident))<=80,'actor name')
             need(a.get('depth','fixed') in ('fixed','feet'),'actor depth mode')
             need(inside(a.get('position')) and num(a.get('z')) and num(a.get('scale')) and .1<=a['scale']<=8 and pair(a.get('anchor')),'actor transform')
+            if 'contact_shadow' in a:
+                sh=a['contact_shadow'];need(m['version']=='1.1' and a.get('depth')=='feet' and isinstance(sh,dict) and set(sh)<= {'asset','anchor','offset','scale','opacity'},'contact shadow requires 1.1 feet depth and known fields')
+                sid=sh.get('asset');need(isinstance(sid,str) and sid in lookup,'contact shadow asset');sw,shh=lookup[sid]['size'];anchor=sh.get('anchor');offset=sh.get('offset',[0,0]);scale=sh.get('scale',1);opacity=sh.get('opacity',1)
+                need(pair(anchor) and 0<=anchor[0]<=sw and 0<=anchor[1]<=shh and pair(offset) and all(abs(v)<=256 for v in offset),'contact shadow anchor/offset')
+                need(num(scale) and .1<=scale<=4 and num(opacity) and 0<=opacity<=1,'contact shadow scale/opacity')
+                need(sw<=1024 and shh<=1024,'contact shadow texture dimensions')
+                need(all(lookup[l['asset']]['sha256']!=lookup[sid]['sha256'] for l in layers),'contact shadow cannot also be a fixed layer (including duplicate bytes)')
             clips=a.get('clips');need(isinstance(clips,dict) and 'idle' in clips and len(clips)<=12,'idle required')
             for name,c in clips.items():
                 need(isinstance(name,str) and ID.fullmatch(name) and c.get('asset') in lookup,'clip name/asset');aw,ah=lookup[c['asset']]['size'];frames=c.get('frames');need(isinstance(frames,list) and 1<=len(frames)<=120,'clip frames')

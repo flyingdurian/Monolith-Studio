@@ -30,3 +30,14 @@ continuous.clipName='walk';
 assert.equal(M.clipTime({stride:100,frames:[{ms:200},{ms:200}]},continuous,clock),500);
 M.step(a,g,continuous,'idle',250,clock+=250);assert.equal(continuous.clipStart,initialWalkClock);assert.equal(continuous.walkDistance,150);
 console.log('Continuous waypoint gait clock, mid-route retarget and distance-calibrated cycle passed');
+
+// Moving shadow uses live feet, actor scale, independent anchor/offset and depth.
+const shActor={...a,scale:1.5,contact_shadow:{asset:'shadow',anchor:[64,20],offset:[2,-1],scale:.5,opacity:.7}};
+const shRun=M.create(shActor,g);let shClock=0;
+const shadowAt=()=>M.contactShadow(shActor,shRun,[128,40]);
+assert.deepEqual(shadowAt(),{kind:'shadow',asset:'shadow',rect:[-45,-16.5,96,30],order:9,opacity:.7});
+for(let i=0;i<5;i++)M.step(shActor,g,shRun,'working',250,shClock+=250);
+assert.deepEqual(shRun.position,[25,100]);assert.deepEqual(shadowAt().rect,[-20,83.5,96,30]);assert.equal(shadowAt().order,109);
+assert.equal(M.contactShadow(a,shRun,[128,40]),null);
+assert.equal(M.pick([actor,shadowAt()],5,5,()=>255).id,'npc');
+console.log('Actor-owned contact transform and hit-test isolation passed');

@@ -39,6 +39,8 @@ async def main():
   await canvas.focus();await canvas.press('ArrowLeft');assert await page.evaluate("MonolithScene.selectedActor()")=='companion'
   assert await page.locator('#characterInfo').is_visible();await page.locator('#characterClose').click()
   print('Browser fixture: transparent margin, opaque mask and keyboard cycling independent companion identity passed',flush=True)
+  async def pixel(x,y):return await canvas.evaluate('(c,p)=>Array.from(c.getContext(\"2d\").getImageData(p[0],p[1],1,1).data)',[x,y])
+  assert await pixel(900,690)==[16,32,48,255];assert await pixel(1200,810)==[68,102,119,255]
   # Isolated CI database: simulate recorded manual submission and working state, not actual agent activity.
   async def local_transition(state):
    v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})
@@ -47,6 +49,8 @@ async def main():
   await page.reload(wait_until='domcontentloaded')
   await page.wait_for_function("MonolithScene.ready() && MonolithScene.positions()['art-fixture']?.clip==='walk'",timeout=15000)
   await page.wait_for_function("MonolithScene.positions()['art-fixture']?.arrived && MonolithScene.positions()['art-fixture']?.position[0]===1200 && MonolithScene.positions()['art-fixture']?.clip==='working'",timeout=10000)
+  assert await pixel(900,690)==[68,102,119,255];assert await pixel(1200,810)==[16,32,48,255]
+  print('Actual browser fixture: contact shadow follows moving feet and clears origin',flush=True)
   print('Actual browser fixture: independent NPC portrait, recorded-state path traversal and working clip passed',flush=True)
   for i in range(75):
    v=await view();q=v['project']

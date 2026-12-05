@@ -32,13 +32,15 @@ function draw(t){
    let s=stateFor(a.role);MonolithMotion.step(a,g,m,s,dt,t,animate);
    let name=m.next?'walk':({working:'working',delivered:'delivery',review:'review',blocked:'blocked',accepted:'accepted',decision:'approval',submitted:'submitted',ready:'ready'})[s]||'idle';
    if(!a.clips[name])name='idle';let clip=a.clips[name];if(m.clipName!==name){m.clipName=name;m.clipStart=t}
+   let shadow=MonolithMotion.contactShadow(a,m,pack.assets.find(x=>x.id===a.contact_shadow?.asset)?.size);if(shadow)items.push(shadow);
    items.push({...a,kind:'actor',m,clip,order:MonolithMotion.depth(a,m)});
  }
  items.sort((a,b)=>a.order-b.order);
  for(let a of items){
-   let asset=a.kind==='layer'?a.asset:a.clip.asset,im=images[asset];if(!im)continue;
+   let asset=a.kind==='actor'?a.clip.asset:a.asset,im=images[asset];if(!im)continue;
    ctx.imageSmoothingEnabled=pack.assets.find(x=>x.id===asset).filter==='linear';ctx.globalAlpha=a.opacity??1;
-   if(a.kind==='layer'){let src=a.frames?MonolithMotion.frameFor(a,t,animate).rect:[0,0,im.naturalWidth,im.naturalHeight];ctx.drawImage(im,...src,...a.rect);hit.push({kind:'layer',asset,source:src,rect:a.rect,opacity:a.opacity??1})}
+   if(a.kind==='shadow'){ctx.drawImage(im,...a.rect)}
+   else if(a.kind==='layer'){let src=a.frames?MonolithMotion.frameFor(a,t,animate).rect:[0,0,im.naturalWidth,im.naturalHeight];ctx.drawImage(im,...src,...a.rect);hit.push({kind:'layer',asset,source:src,rect:a.rect,opacity:a.opacity??1})}
    else{let f=MonolithMotion.frameFor(a.clip,MonolithMotion.clipTime(a.clip,a.m,t),animate),[x,y,w,h]=f.rect,scale=a.scale,anchor=f.anchor||a.anchor,rect=[a.m.position[0]-anchor[0]*scale,a.m.position[1]-anchor[1]*scale,w*scale,h*scale];ctx.drawImage(im,x,y,w,h,...rect);hit.push({kind:'actor',actor:a,asset,source:f.rect,rect,opacity:a.opacity??1})}
    ctx.globalAlpha=1;
  }

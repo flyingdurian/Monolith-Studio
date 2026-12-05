@@ -35,6 +35,12 @@
    }return null
  }
  function cycle(ids,chosen,delta){if(!ids.length)return null;let i=ids.indexOf(chosen);return ids[i<0?(delta<0?ids.length-1:0):(i+delta+ids.length)%ids.length]}
+ // Actor-owned contact follows actual foot transform. It is presentation-only, never hit/collision geometry.
+ function contactShadow(a,m,size){
+   const sh=a.contact_shadow;if(!sh||!size)return null;
+   const scale=a.scale*(sh.scale??1),offset=sh.offset??[0,0];
+   return {kind:'shadow',asset:sh.asset,rect:[m.position[0]+offset[0]*a.scale-sh.anchor[0]*scale,m.position[1]+offset[1]*a.scale-sh.anchor[1]*scale,size[0]*scale,size[1]*scale],order:depth(a,m)-1,opacity:sh.opacity??1};
+ }
  function depth(a,m){return a.depth==='feet'?a.z+m.position[1]:a.z}
- return {graph,route,create,step,frameFor,clipTime,depth,pick,cycle};
+ return {graph,route,create,step,frameFor,clipTime,depth,contactShadow,pick,cycle};
 });
