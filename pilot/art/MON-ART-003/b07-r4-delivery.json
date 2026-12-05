@@ -1,0 +1,91 @@
+{
+  "version": "1.0",
+  "plan": "MON-ART-003-handoff-2026-12-04-03",
+  "action": "ART-D",
+  "outcome": "delivered",
+  "artifact": {
+    "name": "mon-art-003-b07-r4.zip",
+    "sha256": "f7585fcac521d74ecd4963806fe8e755abde7e427f38e160e87b5152912b0fa5",
+    "bytes": 10560500
+  },
+  "summary": "Two aligned transparent engineering incoming-document holder variants, editable layered source and proposed Lead-role hotspot delivered via private Library; byte-identical art-side retrieval verified. Source-only review candidate; runtime binding and independent verification pending.",
+  "stage": "interactions",
+  "batch": "mon-art-003-b07-r4",
+  "declared_files": 31,
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "library_roundtrip": "byte-identical verified",
+  "creative_status": "review-only",
+  "lead_receipt": "pending",
+  "scene_size": [
+    1672,
+    941
+  ],
+  "placement": {
+    "rect": [
+      1134,
+      235,
+      40,
+      42
+    ],
+    "anchor": [
+      0,
+      0
+    ],
+    "z": 275,
+    "opacity": 1
+  },
+  "hotspot": {
+    "role": "lead",
+    "rect": [
+      1140,
+      237,
+      30,
+      37
+    ]
+  },
+  "actor_reference": "lead-developer",
+  "assets": [
+    {
+      "path": "exports/engineering-delivery-neutral.png",
+      "sha256": "27610cfe99e20fc29422045913b3e6a6a5eb618e1d910661ab2095b30ec2f35a",
+      "size": [
+        40,
+        42
+      ]
+    },
+    {
+      "path": "exports/engineering-delivery-awaiting-lead-review.png",
+      "sha256": "9cc837997358088ef9f9ae935259284e19929cf023ba92002d289477968b6337",
+      "size": [
+        40,
+        42
+      ]
+    }
+  ],
+  "source_sha256": {
+    "hq-original-full-resolution.png": "0fbd948c1c76f6c79046631d975b7ae93183d2631ae6c887d689195346558238",
+    "environment-reference.json": "4c6801d2e8137d43f4b0a7e0cb082a8d3e6bd6d04310d2def6f311b6a2785964",
+    "approval-desk-reference.png": "183304ef791be752c2bb8ff0bfc7c668588fb521ead542610cc558d16e524d9d",
+    "approval-desk-reference.json": "ecc9a24c5c26c76b3f67e6229597d147608b6406bb1409aadca6a526e0a7bea2",
+    "miniatures-reference.json": "015e434417169f50640a172db4abeb59b7e830791f5cc5fd7f204386d38f5c4b",
+    "paper-texture.png": "031d703eccaca73e34d2b54d583034550820585fd44fa94defe7c3e7b30e7d8d"
+  },
+  "validation": {
+    "neutral_changed_pixels": 776,
+    "awaiting_changed_pixels": 966,
+    "variant_difference_pixels": 650,
+    "neutral_bbox_exclusive": [
+      1137,
+      244,
+      1172,
+      276
+    ],
+    "awaiting_bbox_exclusive": [
+      1137,
+      236,
+      1172,
+      276
+    ],
+    "runtime": "not run by Art"
+  }
+}
