@@ -141,3 +141,7 @@ def apply_layout_dispatch(engine):
 QA_A_RESULT={'status':'trial-closed-blocked','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7433391797','artifact_name':'Monolith-Studio-QA-A-blocker-report.md','report_sha256':'c5fe581ebedff449954c29504373e6a65475b2f3de5f1c58c1711c123bf81bce','report_bytes':15124,'detail':'Exact private blocker audit independently hash-verified. Package integrity and offline HTTP tests passed; independent duplicate-launch defect reproduced. Managed browser policy blocked interactive QA. Partial useful release evidence, not completed QA or permanent appointment.'}
 def apply_qa_a_result(engine):
     record_result(engine,PLAN['project'],revision(LAYOUT_PLAN),'QA-A',QA_A_RESULT)
+
+ART_F_RESULT={'status':'delivered-verified','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7433549840','artifact_name':'mon-art-003-b07-r6.zip','report_sha256':'6972977fb9607d2e9aa7c4b0cf4ee1434fc1d70b5308adfddd30194ec5855bbf','report_bytes':28428805,'detail':'Partial static layout proof independently verified: 64 members, exact original composition and nine prior ART-E references; 23 nominal static sweeps clear, two fail with +2px envelope. Annex finish and join remain provisional; no active scene or gait clearance. Existing UX-01 scene retained; no creative acceptance.'}
+def apply_art_f_result(engine):
+    record_result(engine,PLAN['project'],revision(LAYOUT_PLAN),'ART-F',ART_F_RESULT)

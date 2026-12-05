@@ -13,7 +13,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result,apply_art_f_result
 from workflow_briefing import briefing
 from studio_layout import requirements
 from socketserver import ThreadingMixIn
@@ -115,6 +115,7 @@ def run_server(args,srv):
     apply_layout_plan(engine)
     apply_layout_dispatch(engine)
     apply_qa_a_result(engine)
+    apply_art_f_result(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project)
     srv.set_app(app)
     if not args.offline:poller.start()
