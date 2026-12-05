@@ -71,17 +71,45 @@ def main():
                             assert page.locator('#records article').count()==0 and 'not present' in page.locator('#exactEvidenceLabel').inner_text()
                             page.locator('#clearExactEvidence').click();assert page.locator('#evidenceQuery').is_enabled()
                             task.locator('[data-evidence-url="'+record_url+'"]').click()
+                            # Delay a project response: old task controls and artwork must be hidden/inert.
+                            held=[]
+                            pilot_view=url('/api/view',PILOT)
+                            page.route(pilot_view,lambda route:held.append(route))
                             page.locator('#project').select_option(PILOT)
-                            page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio'")
+                            page.wait_for_function("document.querySelector('main').inert && desiredRepo!==p.repo")
+                            assert page.locator('main').is_hidden()
+                            assert page.locator('#sync').evaluate('(e)=>e.inert')
+                            assert page.locator('#refreshStatus').inner_text().startswith('Loading project')
+                            page.wait_for_timeout(100)
+                            assert len(held)==1,held
+                            held[0].continue_();page.unroute(pilot_view)
+                            page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio' && !document.querySelector('main').inert")
+                            # A failed switch restores the previously displayed project, rather than exposing a mixed view.
+                            monolith_view=url('/api/view')
+                            page.route(monolith_view,lambda route:route.fulfill(status=503,content_type='application/json',body='{"error":"Synthetic temporary failure"}'))
+                            page.locator('#project').select_option(PROJECT)
+                            page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio' && !document.querySelector('main').inert && document.getElementById('refreshStatus').textContent.startsWith('Project switch failed')")
+                            assert page.locator('#project').input_value()==PILOT
+                            page.unroute(monolith_view)
+                            print('Project switch audit: delayed response hides old controls, failed switch restores previous project')
                             assert page.locator('#exactEvidenceBar').is_hidden() and 'TEST ONLY: exact cached evidence' not in page.locator('#records').inner_text()
                             assert page.locator('[data-assignment-reconciliation]').count()==0
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#exactEvidenceBar').is_hidden()
                             if page.locator('#desk').is_visible():page.locator('#toggle').click()
                             print('Director desk: authoritative readiness, exact cached/missing evidence, focus, clear, project switch isolation passed')
+                            # Inject one failed image, then recover using the new in-place retry control.
+                            failed_layer=url('/atelier-assets/floor')
+                            page.route(failed_layer,lambda route:route.abort())
                             page.locator('#atelierToggle').click()
+                            page.locator('#atelierRetry').wait_for(state='visible')
+                            assert page.locator('#atelierInspect').is_disabled()
+                            page.unroute(failed_layer)
+                            page.locator('#atelierRetry').press('Enter')
                             page.wait_for_function('!document.getElementById("atelierInspect").disabled')
+                            assert page.locator('#atelierRetry').is_hidden()
                             assert page.locator('#atelierCanvas img').count()==6
+                            print('Atelier load audit: transient layer failure and keyboard in-place retry passed')
                             assert page.locator('#atelierCanvas img').evaluate_all('(imgs)=>imgs.every(i=>i.complete&&i.naturalWidth===620)')
                             for key,data in preview.files.items():
                                 r=page.request.get(url('/atelier-assets/'+key));assert r.ok and hashlib.sha256(r.body()).digest()==hashlib.sha256(data).digest()
