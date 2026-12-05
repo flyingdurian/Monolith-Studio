@@ -15,7 +15,7 @@ from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
 from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result,apply_art_f_result
 from workflow_briefing import briefing,readiness_diagnostics
-from studio_layout import requirements
+from studio_layout import requirements,validate_review_workstations
 from atelier_preview import AtelierPreview, ART_G_LAYERS
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
@@ -29,7 +29,12 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
     identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
     default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
-    for pack in offices.values():check_runtime_pack(pack)
+    for repo,pack in offices.items():
+        check_runtime_pack(pack)
+        if 'review_workstations' in pack.public:
+            if not offline or release_identity is not None or atelier is not None or repo!=pack.project:
+                raise ValueError('Integrated workstation layout is a separate explicit offline diagnostic only')
+            validate_review_workstations(engine.get(repo),pack.public)
     def app(env,start):
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
         def response(data,status='200 OK',mime='application/json'):
@@ -124,14 +129,24 @@ def run_server(args,srv):
     release=verified_release(args)
     if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
     atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
+    # Validate explicit scene files before creating local data. New integrated layout
+    # review is never a verified release or automatic registry selection.
+    explicit=[]
+    for root in args.scene_pack:
+        pack=ScenePack(root);check_runtime_pack(pack)
+        if 'review_workstations' in pack.public and (not args.offline or release is not None or args.registered_review or atelier is not None):
+            raise ValueError('Integrated workstation layout requires explicit standalone offline diagnostic')
+        explicit.append(pack)
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
-    for root in args.scene_pack:
-        pack=ScenePack(root);check_runtime_pack(pack)
+    if any('review_workstations' in pack.public for pack in packs.values()):raise ValueError('Integrated workstation layout cannot auto-select from registry')
+    for pack in explicit:
         if pack.project in packs:raise ValueError('Only one active scene pack per project')
         packs[pack.project]=pack
-    for pack in packs.values():record_batch01(engine,pack)
+    for pack in packs.values():
+        if 'review_workstations' in pack.public:validate_review_workstations(engine.get(pack.project),pack.public)
+        record_batch01(engine,pack)
     apply_art_decisions(engine)
     apply_reported_dispatch(engine)
     apply_capability_result(engine)

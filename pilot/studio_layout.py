@@ -18,10 +18,19 @@ def roster(project):
     need(isinstance(roles,dict) and all(isinstance(k,str) and ID.fullmatch(k) and isinstance(v,str) and v.strip() for k,v in roles.items()),'valid configured role map required')
     return list(roles)
 
+def validate_review_workstations(project,scene):
+    """Exact roster match, independent of how many characters are illustrated."""
+    if 'review_workstations' not in scene:return
+    need(scene.get('project')==project['repo'],'cross-project workstation layout')
+    need(scene.get('review_mode')=='static-internal','stationary review layout required')
+    ids=roster(project);stations=scene['review_workstations']
+    need(len(stations)==len(ids) and {s['role'] for s in stations}==set(ids),'review workstations must match configured roster exactly')
+
 def requirements(project,scene=None,atelier=None):
     """Read-only project-scoped brief. Illustrated actor != verified workstation."""
     ids=roster(project)
-    if scene is not None:need(scene.get('project')==project['repo'],'cross-project scene')
+    if scene is not None:
+        need(scene.get('project')==project['repo'],'cross-project scene');validate_review_workstations(project,scene)
     actors=(scene or {}).get('actors',[])
     illustrated={a['role'] for a in actors if a.get('role') in ids}
     # Only explicitly validated inspection points count as workstation evidence.
@@ -32,7 +41,10 @@ def requirements(project,scene=None,atelier=None):
             prop=scene.get(key)
             if role in ids and isinstance(prop,dict) and prop.get('hotspot',{}).get('role')==role:
                 evidence[role]='hq-desk-inspection'
+    if scene and 'review_workstations' in scene:
+        evidence.update({s['role']:'integrated-workstation-review' for s in scene['review_workstations']})
     if atelier is not None:
+        need(not scene or 'review_workstations' not in scene,'separate atelier incompatible with integrated layout review')
         need(atelier.get('project')==project['repo'],'cross-project atelier')
         need(atelier.get('id')=='art-f-b07-r6-atelier' and atelier.get('role')=='pixel-art' and atelier.get('creative_status')=='review-only' and atelier.get('production_navigation') is False,'invalid atelier evidence')
         if 'pixel-art' in ids:evidence['pixel-art']='isolated-atelier-proof'

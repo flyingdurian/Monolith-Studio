@@ -73,6 +73,20 @@ class ScenePack:
         if m.get('review_mode')=='static-internal':
             need(not nodes and not hotspots and all('frames' not in l for l in layers) and all(set(a['clips'])=={'idle'} and len(a['clips']['idle']['frames'])==1 and not a['clips']['idle'].get('loop',True) and 'home' not in a and 'destinations' not in a for a in actors),'static review must be stationary and single-frame')
             self.public['review_mode']='static-internal'
+        if 'review_workstations' in m:
+            from environment_preflight import preflight
+            stations=m['review_workstations']
+            need(m.get('review_mode')=='static-internal' and m['version']=='1.1' and not walk and not nav.get('edges',[]), 'workstation layout requires stationary 1.1 review without navigation')
+            need(isinstance(stations,list) and 1<=len(stations)<=30,'review workstation count')
+            seen=set();bounds=[]
+            for s in stations:
+                need(isinstance(s,dict) and set(s)=={'role','rect'} and isinstance(s['role'],str) and ID.fullmatch(s['role']) and s['role'] not in seen and rect(s['rect'],w,h),'unique review workstation role/rect')
+                x,y,rw,rh=s['rect']
+                need(all(x+rw<=a or a+aw<=x or y+rh<=b or b+bh<=y for a,b,aw,bh in bounds),'review workstation rectangles cannot overlap')
+                seen.add(s['role']);bounds.append(s['rect'])
+            need(roles<=seen,'illustrated roles require corresponding review workstation')
+            need(preflight(m)['layout_preflight_pass'],'review workstation layout requires full-frame native background coverage')
+            self.public['review_workstations']=stations
         if 'character_review' in m:
             need(m.get('review_mode')=='static-internal' and m['character_review']=='master-scale-diagnostic','character diagnostic requires static internal review');self.public['character_review']=m['character_review']
         prop_hashes=set();prop_rects=[]
@@ -87,6 +101,10 @@ class ScenePack:
             hot=prop['hotspot'];need(isinstance(hot,dict) and set(hot)=={'role','rect'} and hot['role']==role and role in roles and rect(hot['rect'],w,h),key+' role hotspot')
             x,y,pw,ph=prop['rect'];hx,hy,hw,hh=hot['rect'];need(x<=hx and y<=hy and hx+hw<=x+pw and hy+hh<=y+ph,'hotspot must be contained in prop')
             need(all(x+pw<=a or a+aw<=x or y+ph<=b or b+bh<=y for a,b,aw,bh in prop_rects),'static props must not overlap')
+            if 'review_workstations' in self.public:
+                station=next((s for s in self.public['review_workstations'] if s['role']==role),None)
+                need(station is not None,key+' requires matching review workstation')
+                sx,sy,sw,sh=station['rect'];need(sx<=hx and sy<=hy and hx+hw<=sx+sw and hy+hh<=sy+sh,key+' hotspot must be within authored workstation')
             prop_hashes.update(hashes);prop_rects.append(prop['rect']);self.public[key]=prop
         if 'ambient_layers' in m:
             ambient=m['ambient_layers'];need(m.get('review_mode')=='static-internal' and m['version']=='1.1' and isinstance(ambient,list) and 1<=len(ambient)<=8,'ambient layers require stationary 1.1 review')
