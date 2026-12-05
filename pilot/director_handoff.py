@@ -110,3 +110,10 @@ def apply_visual_plan(engine):
     with engine.lock:
         p=engine.get(PLAN['project'])
         if revision(VISUAL_PLAN) not in p.get('director_prior_plans',{}):install_plan(engine,VISUAL_PLAN)
+
+ART_E_DISPATCH='https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7432995368'
+def apply_art_e_dispatch(engine):
+    with engine.lock:
+        p=engine.get(PLAN['project']);rev=revision(VISUAL_PLAN)
+        if rev not in p.get('director_prior_plans',{}) and revision(current_plan(p))==rev:
+            record_sent(engine,PLAN['project'],rev,'ART-E',ART_E_DISPATCH)

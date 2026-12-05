@@ -1,0 +1,32 @@
+"""Verify an extracted private review package, then start the local offline app."""
+import argparse, hashlib, json, subprocess, sys
+from pathlib import Path,PurePosixPath
+
+ROOT=Path(__file__).resolve().parent
+
+def verify(root):
+    root=Path(root).resolve();m=json.loads((root/'bundle.json').read_text(encoding='utf-8'))
+    if m.get('version')!='1.0' or m.get('creative_status')!='review-only' or m.get('production_navigation') is not False or m.get('offline') is not True:raise ValueError('Not an offline review-only package')
+    files=m['files']
+    if not isinstance(files,dict) or not files or not {'pilot/launch.py','headquarters/scene.json','run_review.py'}<=set(files):raise ValueError('Missing review files')
+    for name,row in files.items():
+        rel=PurePosixPath(name)
+        if rel.is_absolute() or '..' in rel.parts or '\\' in name:raise ValueError('Invalid manifest path')
+        p=root.joinpath(*rel.parts)
+        if not p.resolve().is_relative_to(root) or p.is_symlink() or not p.is_file():raise ValueError('Missing or unsafe file: '+name)
+        b=p.read_bytes()
+        if len(b)!=row['bytes'] or hashlib.sha256(b).hexdigest()!=row['sha256']:raise ValueError('File integrity mismatch: '+name)
+    # Prevent unlisted executable/module or scene files from silently joining runtime.
+    for base in ('pilot','headquarters'):
+        for p in (root/base).rglob('*'):
+            if p.is_file() and '__pycache__' not in p.parts and p.relative_to(root).as_posix() not in files:raise ValueError('Unexpected runtime file: '+str(p.relative_to(root)))
+    return m
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--verify-only',action='store_true');p.add_argument('--no-browser',action='store_true');a=p.parse_args()
+    m=verify(ROOT);print('Verified private review package: '+m['source_revision'],flush=True)
+    if a.verify_only:return
+    cmd=[sys.executable,'-B',str(ROOT/'pilot/launch.py'),'--offline','--initial-project',m['project'],'--scene-pack',str(ROOT/'headquarters'),'--data-dir',str(ROOT/'local-data')]
+    if a.no_browser:cmd.append('--no-browser')
+    raise SystemExit(subprocess.call(cmd,cwd=ROOT/'pilot'))
+if __name__=='__main__':main()

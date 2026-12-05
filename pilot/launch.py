@@ -13,15 +13,16 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch
 from workflow_briefing import briefing
+from studio_layout import requirements
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False):
     default_repo=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for pack in offices.values():check_runtime_pack(pack)
@@ -48,6 +49,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
                 if repo!=active:raise ValueError('Project scope mismatch')
                 if path=='/api/action':engine.action(repo,a)
                 elif path=='/api/sync':
+                    if offline:raise ValueError('Offline internal review: GitHub sync disabled')
                     with engine.lock:engine.get(repo)
                     if poller:
                         if not poller.run_once(repo,force=True):raise ValueError('GitHub rate limit cooldown; cached snapshot retained')
@@ -72,7 +74,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
             if path=='/api/view':
                 with engine.lock:
                     p=engine.view(active);h=handoff_view(engine,active)
-                    return response(dict(workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    return response(dict(offline=offline,studio_layout=requirements(p,offices[active].public if active in offices else None),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -81,7 +83,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
     return app
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');args=a.parse_args()
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
@@ -97,8 +99,14 @@ def main():
     apply_art_d_dispatch(engine)
     apply_art_d_result(engine)
     apply_visual_plan(engine)
-    app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
-    url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
+    apply_art_e_dispatch(engine)
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline)
+    if not args.offline:poller.start()
+    url=f'http://127.0.0.1:{PORT}'
+    if args.initial_project:
+        from urllib.parse import urlencode
+        engine.get(args.initial_project);url+='/?'+urlencode({'project':args.initial_project})
+    print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)
     with make_server('127.0.0.1',PORT,app,server_class=ThreadedServer) as srv:srv.serve_forever()
 if __name__=='__main__':main()
