@@ -1,7 +1,9 @@
 /* Original layered scene player; animations are visual projections of recorded state. */
 window.MonolithScene=(()=>{
-let canvas,ctx,select,inspect,pack,images={},model,chosen,chosenActor,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[],approvalState='normal',leadState='normal',ambientEnabled=true,lastAmbientDraw=-Infinity,ambientStart=null;
-function fit(){if(!pack||!canvas)return;const ratio=pack.size[0]/pack.size[1],top=Math.max(0,canvas.getBoundingClientRect().top),height=Math.max(120,window.innerHeight-top-18);canvas.style.width='min(100%, '+Math.floor(height*ratio)+'px)'}
+let canvas,ctx,select,inspect,pack,images={},model,chosen,chosenActor,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[],approvalState='normal',leadState='normal',ambientEnabled=true,lastAmbientDraw=-Infinity,ambientStart=null,nativeDetail=false;
+function fit(){if(!pack||!canvas)return;if(nativeDetail){canvas.style.width=pack.size[0]+'px';return}const ratio=pack.size[0]/pack.size[1],top=Math.max(0,canvas.getBoundingClientRect().top),height=Math.max(120,window.innerHeight-top-18);canvas.style.width='min(100%, '+Math.floor(height*ratio)+'px)'}
+// Native detail is a camera/inspection setting only; no changes to scene coordinates, artwork or animation.
+function setDetail(enabled){if(!canvas)return false;const stage=canvas.closest('.stage'),next=!!enabled&&!!pack;if(nativeDetail===next)return nativeDetail;nativeDetail=next;stage.classList.toggle('native-detail',next);stage.tabIndex=next?0:-1;stage.setAttribute('aria-label',next?'Native artwork detail. Focus this region and use arrow keys or scroll to pan. Focus the canvas to select characters.':'Studio scene');stage.scrollLeft=stage.scrollTop=0;fit();return nativeDetail}
 const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');let motion=!motionQuery.matches;
 const id=a=>a.id||a.role;
 const present=a=>!a.role||Boolean(model.roles[a.role]);
@@ -16,11 +18,11 @@ function sourceAlpha(h,x,y){
  sampleCtx.clearRect(0,0,1,1);sampleCtx.drawImage(im,sx,sy,1,1,0,0,1,1);
  return sampleCtx.getImageData(0,0,1,1).data[3]
 }
-function mount(c,onSelect,onInspect){canvas=c;ctx=c.getContext('2d');select=onSelect;inspect=onInspect;window.addEventListener('resize',fit);new ResizeObserver(fit).observe(c.parentElement);
+function mount(c,onSelect,onInspect){canvas=c;ctx=c.getContext('2d');select=onSelect;inspect=onInspect;window.addEventListener('resize',fit);new ResizeObserver(fit).observe(c.closest('.stage'));
  c.addEventListener('click',e=>{if(!pack||!loaded)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*pack.size[0]/r.width,y=(e.clientY-r.top)*pack.size[1]/r.height;let actor=MonolithMotion.pick(hit,x,y,sourceAlpha);if(actor){selectActor(actor);return}let hs=[...pack.hotspots,...(pack.approval_prop?[pack.approval_prop.hotspot]:[]),...(pack.lead_prop?[pack.lead_prop.hotspot]:[])].reverse().find(h=>x>=h.rect[0]&&y>=h.rect[1]&&x<h.rect[0]+h.rect[2]&&y<h.rect[1]+h.rect[3]);if(hs)selectActor(pack.actors.find(a=>present(a)&&(hs.role?a.role===hs.role:id(a)===hs.actor)))});
  c.addEventListener('keydown',e=>{if(!pack||!loaded||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;let a=pack.actors.filter(present);if(!a.length)return;e.preventDefault();let d=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1,next=MonolithMotion.cycle(a.map(id),chosenActor,d);selectActor(a.find(x=>id(x)===next))});
 }
-function suspend(){if(canvas){canvas.style.imageRendering='';canvas.style.width='';canvas.style.aspectRatio=''}cancelAnimationFrame(frame);loadGeneration++;pack=null;loaded=false;images={};model=null;chosenActor=null;hit=[];runtimes.clear();lastTime=0;lastAmbientDraw=-Infinity;ambientStart=null}
+function suspend(){if(canvas){setDetail(false);canvas.style.imageRendering='';canvas.style.width='';canvas.style.aspectRatio=''}cancelAnimationFrame(frame);loadGeneration++;pack=null;loaded=false;images={};model=null;chosenActor=null;hit=[];runtimes.clear();lastTime=0;lastAmbientDraw=-Infinity;ambientStart=null}
 function stateFor(role){if(!role)return 'idle';let t=MonolithOffice.taskFor(model,role);if(t?.observed_blocker)return 'blocked';if(t?.observed_delivery)return 'review';return MonolithOffice.stateFor(t)}
 function draw(t){
  if(!pack||!model)return;const ambient=motion&&ambientEnabled&&!!pack.ambient_layers?.length;const actorAnimation=motion&&pack.review_mode!=='static-internal';if(ambient&&!actorAnimation&&t-lastAmbientDraw<45){frame=requestAnimationFrame(draw);return}lastAmbientDraw=t;if(ambientStart===null)ambientStart=t;ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -58,4 +60,4 @@ function actorPortrait(ident,expression){let a=pack?.actors.find(x=>id(x)===iden
 function portrait(role){let a=pack?.actors.find(x=>x.role===role),s=stateFor(role);return a?actorPortrait(id(a),s==='blocked'?'concerned':s==='accepted'?'pleased':'neutral'):null}
 function setAmbient(enabled){ambientEnabled=!!enabled;if(pack&&loaded){cancelAnimationFrame(frame);lastAmbientDraw=-Infinity;ambientStart=null;draw(performance.now())}}
 motionQuery.addEventListener('change',()=>{motion=!motionQuery.matches;lastTime=0;setAmbient(ambientEnabled)});
-return {mount,suspend,update,setAmbient,portrait,actorPortrait,ready:()=>loaded,active:()=>!!pack,selectedActor:()=>chosenActor,positions:()=>Object.fromEntries([...runtimes].map(([id,m])=>[id,{position:[...m.position],state:m.state,clip:m.clipName,arrived:m.arrived}]))};})();
+return {mount,suspend,update,setAmbient,setDetail,detail:()=>nativeDetail,portrait,actorPortrait,ready:()=>loaded,active:()=>!!pack,selectedActor:()=>chosenActor,positions:()=>Object.fromEntries([...runtimes].map(([id,m])=>[id,{position:[...m.position],state:m.state,clip:m.clipName,arrived:m.arrived}]))};})();

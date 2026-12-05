@@ -69,6 +69,11 @@ async def main():
   assert geom['width']<=geom['viewport']+1 and geom['roleTop']>=max(0,geom['headerBottom']) and geom['focus']=='roleTitle',geom
   await mobile.locator('#backStudio').click();assert not await mobile.locator('#desk').is_visible()
   assert await mobile.locator('#stationOpen').evaluate('(e)=>document.activeElement===e')
+  await mobile.locator('#sceneDetailToggle').click()
+  await mobile.wait_for_function("MonolithScene.detail() && Math.abs(document.getElementById('officeCanvas').getBoundingClientRect().width-1600)<1")
+  assert await mobile.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  assert await mobile.locator('#sceneStage').evaluate('(e)=>e.scrollWidth>e.clientWidth')
+  await mobile.locator('#sceneDetailToggle').click();assert not await mobile.evaluate('MonolithScene.detail()')
   await mobile.close()
   print('Mobile workstation focus, no horizontal overflow, and return-to-studio passed',flush=True)
   assert not (await page.request.post(BASE+'/api/lead-review',data={})).ok
@@ -83,6 +88,25 @@ async def main():
   print('Actual runtime: verified saved registry scene, active-project read-only registry isolation passed',flush=True)
   await page.wait_for_function('MonolithScene.ready()',timeout=15000)
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===1600&&c.height===900');canvas=page.locator('#officeCanvas');box=await canvas.bounding_box();await canvas.click(position={'x':box['width']*400/1600,'y':box['height']*600/900});assert 'Project Director' in await page.locator('#stationName').inner_text();assert await page.locator('#rolePortrait').is_visible();await page.wait_for_function("document.getElementById('rolePortrait').naturalWidth===512");print('Synthetic compatibility fixture: variable-size native scene, hotspot and portrait passed (not creative art)',flush=True)
+  # Native detail view: CSS-pixel 1:1, internal scroll/pan, correct hit mapping after scrolling.
+  await page.locator('#sceneDetailToggle').click();stage=page.locator('#sceneStage')
+  await page.wait_for_function("MonolithScene.detail() && Math.abs(document.getElementById('officeCanvas').getBoundingClientRect().width-1600)<1")
+  assert await stage.evaluate('(e)=>e.scrollWidth>e.clientWidth && e.scrollHeight>e.clientHeight && e.tabIndex===0')
+  assert await page.locator('#sceneDetailToggle').get_attribute('aria-pressed')=='true'
+  assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  await stage.evaluate('(e)=>{e.scrollLeft=200;e.scrollTop=200}');await stage.focus();await stage.press('ArrowRight')
+  await page.wait_for_function("document.getElementById('sceneStage').scrollLeft>200")
+  # If an attention marker is visible, its world-coordinate placement is independent of scrolling.
+  marker=page.locator('#sceneAttention [data-attention-role=director]')
+  if await marker.count():
+   delta=await marker.evaluate("e=>{let c=document.getElementById('officeCanvas').getBoundingClientRect(),r=e.getBoundingClientRect(),p=meta.scene.approval_prop.rect;return Math.abs(r.left+r.width/2-c.left-(p[0]+p[2]/2))}")
+   assert delta<2,delta
+  await stage.evaluate('(e)=>{e.scrollLeft=300;e.scrollTop=400}')
+  await canvas.click(position={'x':650,'y':650});assert await page.locator('#characterInfo').is_visible();await page.locator('#characterClose').click()
+  await page.evaluate('load()');assert await page.evaluate('MonolithScene.detail()')
+  await page.locator('#overviewToggle').click();assert await page.locator('#sceneDetailToggle').is_hidden();await page.locator('#overviewToggle').click();assert await page.evaluate('MonolithScene.detail()')
+  await page.locator('#sceneDetailToggle').click();assert not await page.evaluate('MonolithScene.detail()');assert await stage.evaluate('(e)=>e.scrollLeft===0 && e.scrollTop===0')
+  print('Native detail: 1:1 canvas, scroll keyboard pan, post-scroll hit mapping, refresh/overview persistence, fit restore passed',flush=True)
   box=await canvas.bounding_box()
   await canvas.click(position={'x':box['width']*650/1600,'y':box['height']*650/900})
   assert await page.locator('#characterInfo').is_visible()
@@ -115,7 +139,10 @@ async def main():
    await asyncio.sleep(1)
   else:raise AssertionError('Actual Monolith sync incomplete: '+str({k:q.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')}))
   assert not next(t for t in q['tasks'] if t['id']=='MON-ART-001')['eligible'];print('Real Monolith sync verified: specialist PR #2 observed, no duplicate activation',flush=True)
+  await page.locator('#sceneDetailToggle').click();assert await page.evaluate('MonolithScene.detail()')
   await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
+  assert await page.locator('#sceneDetailToggle').is_hidden() and not await page.evaluate('MonolithScene.detail()')
+  assert await page.locator('#sceneStage').evaluate('(e)=>!e.classList.contains("native-detail") && e.scrollLeft===0 && e.scrollTop===0')
   assert await peer.locator('#project').input_value()==PILOT;await peer.close()
   assert not await page.locator('#workflowBriefing').is_visible();assert not await page.locator('#directorRouting').is_visible()
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===640&&c.height===400');assert not await page.locator('#rolePortrait').is_visible();assert not errors,errors;print('Project-specific visual pack isolation, no page errors',flush=True);await b.close()

@@ -1,5 +1,5 @@
 """Browser test with synthetic ambient pixels, never production artwork."""
-import asyncio,tempfile,json,threading,os,urllib.request,urllib.error,base64
+import asyncio,tempfile,json,threading,os,urllib.request,urllib.error,base64,hashlib
 from pathlib import Path
 from playwright.async_api import async_playwright
 from launch import create_app,ThreadedServer,make_server
@@ -8,10 +8,18 @@ from original_checkpoint import apply_m12,seed_monolith
 from coordination import CoordinationStudio,apply_reset
 from scene_pack import ScenePack
 from test_ambient import ambient_fixture
+from test_scene import png
+from direction_c import apply_direction_c
 
 async def main():
  with tempfile.TemporaryDirectory() as tmp:
-  root=Path(tmp);ambient_fixture(root/'scene');e=CoordinationStudio(root/'db');upgrade(e,json.loads(Path('seed.json').read_text()));apply_m12(e);seed_monolith(e);apply_reset(e)
+  root=Path(tmp);m=ambient_fixture(root/'scene');e=CoordinationStudio(root/'db');upgrade(e,json.loads(Path('seed.json').read_text()));apply_m12(e);seed_monolith(e);apply_reset(e);apply_direction_c(e)
+  # Synthetic static prop states for viewport marker geometry; no production art or decisions.
+  for ident,color in [('test-desk-normal',b'\x21\x45\x67\xff'),('test-desk-pending',b'\x98\x76\x54\xff')]:
+   data=png(32,24,lambda x,y:color);path=ident+'.png';(root/'scene'/path).write_bytes(data);m['assets'].append(dict(id=ident,path=path,size=[32,24],sha256=hashlib.sha256(data).hexdigest(),filter='nearest',license='test-only',provenance='synthetic fixture'))
+  m['approval_prop']=dict(rect=[1000,650,32,24],z=680,normal='test-desk-normal',**{'pending-review':'test-desk-pending'},hotspot=dict(role='director',rect=[1000,650,32,24]));(root/'scene'/'scene.json').write_text(json.dumps(m))
+  with e.lock,e.db:
+   p=e.get(m['project']);t=next(t for t in p['tasks'] if t['id']=='MON-ART-003');t.update(stale=False,observed_blocker=False);t.setdefault('dimensions',{}).update(readiness='await_decision',creative_acceptance='pending');e.save(p)
   srv=make_server('127.0.0.1',19001,create_app(e,ScenePack(root/'scene')),server_class=ThreadedServer);threading.Thread(target=srv.serve_forever,daemon=True).start()
   try:
    async with async_playwright() as p:
@@ -41,6 +49,15 @@ async def main():
      assert len(frames)==(2 if reduced=='no-preference' else 1),frames
      assert await page.evaluate('MonolithScene.positions()')==before
      if reduced=='no-preference':
+      marker=page.locator('#sceneAttention [data-attention-role=director]');await marker.wait_for(state='visible')
+      await page.locator('#sceneDetailToggle').click();stage=page.locator('#sceneStage')
+      await page.wait_for_function("MonolithScene.detail() && Math.abs(document.getElementById('officeCanvas').getBoundingClientRect().width-1600)<1")
+      await stage.evaluate('(e)=>{e.scrollLeft=400;e.scrollTop=380}')
+      delta=await marker.evaluate("e=>{let c=document.getElementById('officeCanvas').getBoundingClientRect(),r=e.getBoundingClientRect();return [Math.abs(r.left+r.width/2-c.left-1016),Math.abs(r.bottom-c.top-(650-12))]}")
+      assert max(delta)<2,delta
+      assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+      await page.locator('#sceneDetailToggle').click();assert not await page.evaluate('MonolithScene.detail()')
+      print('Native detail: scrolled attention marker stays aligned to exact authored prop coordinates')
       assert await page.locator('#ambientToggle').get_attribute('aria-pressed')=='true'
       await page.locator('#ambientToggle').click();first=await page.evaluate(pixel);await page.wait_for_timeout(600);assert await page.evaluate(pixel)==first=='255,0,0,255'
       await page.locator('#ambientToggle').click();await page.emulate_media(reduced_motion='reduce')
