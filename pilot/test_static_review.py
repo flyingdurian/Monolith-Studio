@@ -46,6 +46,21 @@ class StaticReview(unittest.TestCase):
    out=root/'review';ev=compose(reg,out,.85,sources);p=ScenePack(out)
    self.assertEqual(p.public['review_mode'],'static-internal');self.assertEqual(len(p.files),8);self.assertEqual(p.public['actors'][1]['portraits'],{'neutral':'lead-developer-neutral','concerned':'lead-developer-concerned'});self.assertEqual(len(p.public['actors']),3);self.assertEqual(p.public['actors'][0]['scale'],.85);self.assertNotIn('role',p.public['actors'][2]);self.assertEqual(ev['creative_status'],'review-only');self.assertEqual(reg.selections(),[])
    self.assertTrue(all(len(a['clips']['idle']['frames'])==1 for a in p.public['actors']))
+   # Synthetic texture validation only, no production motion or approval.
+   m=json.loads((out/'scene.json').read_text())
+   for ident,ww in [('prop-normal',90),('prop-pending',90)]:
+    a,b=asset(ident,ww,76)
+    if ident=='prop-pending':
+     # A distinct valid PNG byte stream with same dimensions.
+     b=b+b'fixture';a['sha256']=hashlib.sha256(b).hexdigest()
+    (out/a['path']).write_bytes(b);m['assets'].append(a)
+   m['approval_prop']={'rect':[310,306,90,76],'z':497,'normal':'prop-normal','pending-review':'prop-pending','hotspot':{'role':'director','rect':[316,314,82,66]}}
+   (out/'scene.json').write_text(json.dumps(m));self.assertEqual(ScenePack(out).public['approval_prop']['pending-review'],'prop-pending')
+   m['approval_prop']['hotspot']['rect']=[0,0,82,66];(out/'scene.json').write_text(json.dumps(m))
+   with self.assertRaises(ValueError):ScenePack(out)
+   m['approval_prop']['hotspot']['rect']=[316,314,82,66];m['layers'].append({'asset':'prop-normal','rect':[310,306,90,76],'z':497});(out/'scene.json').write_text(json.dumps(m))
+   with self.assertRaises(ValueError):ScenePack(out)
+   m['layers'].pop();(out/'scene.json').write_text(json.dumps(m))
    with self.assertRaises(ValueError):compose(reg,out,.85,sources)
    m=json.loads((out/'scene.json').read_text());m['actors'][0]['clips']['idle']['frames']*=2;(out/'scene.json').write_text(json.dumps(m))
    with self.assertRaises(ValueError):ScenePack(out)

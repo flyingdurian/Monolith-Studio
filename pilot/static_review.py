@@ -15,12 +15,16 @@ SOURCES={
  'mon-art-003-b06-r3':'ad56439ac0d9a27b1e2048ef67ee9117f3a95ee508aa6a0c8a7a5a4a2f34805a',
  'mon-art-003-b07-r1':'816115bdfe1bb9eb5768165b4ad1c7cb057bf07981ae801a2012a881fdb3b71a',
 }
+APPROVAL_SOURCE={'mon-art-003-b07-r3':'526cb89d9bb66015b5af31978eeeb3c248e9371dd789fb66c99df9a7af12e2e7'}
 PLACEMENTS={'creative-director':([650,505],'director','Creative Director'),'lead-developer':([1410,500],'lead','Lead Developer'),'kapi':([1110,535],None,'Kapi')}
 
-def compose(registry,out,scale=1.0,sources=None,include_grounding=True):
+def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_approval=False):
     require(type(scale) in (int,float) and .7<=scale<=1.3,'Internal review scale must be 0.7..1.3')
     sources=dict(sources or SOURCES)
     if not include_grounding:sources={k:v for k,v in sources.items() if not k.startswith('mon-art-003-b07-')}
+    approval=None
+    if include_approval:
+        aid,ash=next(iter(APPROVAL_SOURCE.items()));arow,apack=registry.verify(aid,ash);require(arow['project']==PROJECT and arow['assignment']=='MON-ART-003' and arow['stage']=='interactions' and apack is None,'Source-only ART-B batch required');approval=(registry.root(aid),arow)
     verified={}
     for ident,sha in sources.items():
         row,pack=registry.verify(ident,sha)
@@ -74,13 +78,20 @@ def compose(registry,out,scale=1.0,sources=None,include_grounding=True):
                 # Never execute artist source; only copy exact verified texture bytes.
                 copy_asset(a,shadow_root,ident);m['layers'].append(dict(asset=ident,rect=a['rect'],z=a['z']))
         m.update(id='hq-slice-003-static-review-r3-'+('grounded-' if grounding else 'unshadowed-')+str(round(scale*100)),assets=assets,actors=actors,hotspots=[],walkable=[],navigation={'nodes':[],'edges':[]},review_mode='static-internal')
+        if approval:
+            src,arow=approval;props=json.loads((src/'props.json').read_text(encoding='utf-8'))
+            require(m['size']==[1672,941] and erow['scene']['id']=='hq-slice-003-b02-r2' and props['scene_reference']=={'id':'hq-slice-003-b02-r2','size':[1672,941],'source_sha256':digest((env/'source/hq-original-full-resolution.png').read_bytes())},'Approval prop source scene mismatch')
+            placement=props['placement'];require(placement['rect']==[310,306,90,76] and placement['z']==497 and placement['anchor']==[0,0] and placement['opacity']==1 and props['hotspot']=={'role':'director','rect':[316,314,82,66]},'Approval prop placement mismatch')
+            v=props['state_variants'];require(v=={'normal':'approval-desk-normal','pending-review':'approval-desk-pending'},'Approval prop variants mismatch')
+            for ident in v.values():copy_asset(next(a for a in props['assets'] if a['id']==ident),src,ident)
+            m['approval_prop']={'rect':placement['rect'],'z':placement['z'],**v,'hotspot':props['hotspot']};m['id']+='-approval';sources.update(APPROVAL_SOURCE)
         (root/'scene.json').write_text(json.dumps(m,indent=2),encoding='utf-8')
         pack=ScenePack(root);check_runtime_pack(pack)
-        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation or authored hotspots','grounding':'fixed 100% B07-r1 contact masks; no moving shadows' if grounding else 'none','source_ledger':'PR #6 4526a0a82ef54d21488136ede8e8611f262b4b29'}
+        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation; optional explicit approval prop hotspot','approval_prop':'recorded state binding; inspection only' if approval else 'none','grounding':'fixed 100% B07-r1 contact masks; no moving shadows' if grounding else 'none','source_ledger':'PR #6 4526a0a82ef54d21488136ede8e8611f262b4b29'}
         (root/'review-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');root.rename(out)
     return evidence
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--store',required=True,type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--scale',type=float,default=1.0);p.add_argument('--no-grounding',action='store_true');a=p.parse_args()
-    print(json.dumps(compose(Registry(a.store),a.out,a.scale,include_grounding=not a.no_grounding),indent=2))
+    p=argparse.ArgumentParser();p.add_argument('--store',required=True,type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--scale',type=float,default=1.0);p.add_argument('--no-grounding',action='store_true');p.add_argument('--approval-prop',action='store_true');a=p.parse_args()
+    print(json.dumps(compose(Registry(a.store),a.out,a.scale,include_grounding=not a.no_grounding,include_approval=a.approval_prop),indent=2))
 if __name__=='__main__':main()

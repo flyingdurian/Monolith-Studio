@@ -73,4 +73,14 @@ class ScenePack:
         if m.get('review_mode')=='static-internal':
             need(not nodes and not hotspots and all('frames' not in l for l in layers) and all(set(a['clips'])=={'idle'} and len(a['clips']['idle']['frames'])==1 and not a['clips']['idle'].get('loop',True) and 'home' not in a and 'destinations' not in a for a in actors),'static review must be stationary and single-frame')
             self.public['review_mode']='static-internal'
+        if 'approval_prop' in m:
+            prop=m['approval_prop'];need(m.get('review_mode')=='static-internal' and m['version']=='1.1' and isinstance(prop,dict) and set(prop)=={'rect','z','normal','pending-review','hotspot'},'approval prop static review only')
+            need(rect(prop['rect'],w,h) and num(prop['z']) and prop['normal']!=prop['pending-review'],'approval prop placement')
+            variants=[prop[k] for k in ('normal','pending-review')]
+            need(all(isinstance(v,str) and v in lookup and lookup[v]['size']==prop['rect'][2:] for v in variants),'approval prop aligned textures')
+            hashes={lookup[v]['sha256'] for v in variants};need(len(hashes)==2 and all(lookup[l['asset']]['sha256'] not in hashes for l in layers),'approval prop cannot duplicate fixed layer')
+            need(all(lookup[c['asset']]['sha256'] not in hashes for a in actors for c in a['clips'].values()) and all(not a.get('contact_shadow') or lookup[a['contact_shadow']['asset']]['sha256'] not in hashes for a in actors),'approval prop cannot duplicate actor/shadow')
+            hot=prop['hotspot'];need(isinstance(hot,dict) and set(hot)=={'role','rect'} and hot['role']=='director' and 'director' in roles and rect(hot['rect'],w,h),'approval prop Director hotspot')
+            x,y,pw,ph=prop['rect'];hx,hy,hw,hh=hot['rect'];need(x<=hx and y<=hy and hx+hw<=x+pw and hy+hh<=y+ph,'approval hotspot must be contained in prop')
+            self.public['approval_prop']=prop
         self.project=m['project']
