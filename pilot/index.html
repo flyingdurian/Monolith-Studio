@@ -16,7 +16,7 @@ Dependencies: ${t.deps.join(', ')||'None recorded; confirm with lead'}\nReturn e
 function renderDirectorRouting(){
  const root=$('directorRouting'),h=meta.director_handoff;root.hidden=!h;root.replaceChildren();if(!h)return;
  root.append(el('h3','Director handoff — parallel work'),el('p',h.notice),link('Source specialist report',h.evidence));
- if(h.all_sent){root.append(el('p','Both prompts reported sent. Do not send them again.'),el('p','Notify Lead when either reports a result or blocker.'),el('pre',h.on_completion));return}
+ if(h.all_sent){root.append(el('p','Both prompts reported sent. Do not send them again.'));for(const a of h.parallel.filter(x=>x.reconciled_result))root.append(el('p',a.id+' · '+a.reconciled_result.status),link('Reconciled result',a.reconciled_result.evidence));root.append(el('p','Outstanding results: '+(h.awaiting_results.join(', ')||'none')),el('p','Notify Lead on the next outstanding result or blocker.'),el('pre',h.on_completion));return}
  for(const a of h.parallel){
   let box=el('details','');box.open=!a.manual_record;box.append(el('summary',a.id+' · '+a.destination+(a.manual_record?' · sent (manual record)':'')));
   box.append(el('p',a.kind==='optional_trial_requires_director_authorization'?'Director authorization: send only if you authorize this bounded free trial.':'Existing specialist continuation; no duplicate commission.'),el('pre',a.prompt));

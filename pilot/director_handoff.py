@@ -14,7 +14,9 @@ def handoff_view(engine,project):
         acknowledged=p.get('director_handoffs',{}).get(out['revision'],{})
         for action in out['parallel']:
             action['manual_record']=acknowledged.get(action['id'])
+            action['reconciled_result']=p.get('director_handoff_results',{}).get(out['revision'],{}).get(action['id'])
         out['all_sent']=all(a['manual_record'] is not None for a in out['parallel'])
+        out['awaiting_results']=[a['id'] for a in out['parallel'] if a['manual_record'] and not a['reconciled_result']]
         return out
 
 def record_sent(engine,project,rev,action_id,evidence=None):
@@ -33,3 +35,11 @@ DISPATCH_EVIDENCE='https://github.com/flyingdurian/Monolith-Studio/issues/4#issu
 def apply_reported_dispatch(engine):
     """Curated Director confirmation of these exact two prompts, not live execution."""
     for action in ('ART-B','CAP-A'):record_sent(engine,PLAN['project'],revision(),action,DISPATCH_EVIDENCE)
+
+CAP_A_RESULT={'status':'trial-closed-blocked','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431519598','report_sha256':'23b9d436c2edf6a118e325ab45683e8dfe74c130920f600ef17cbc2169ac9c6b','report_bytes':4144,'detail':'Capability report independently hash-verified; no controlled organic character-authoring capability demonstrated, no character assets or production appointment. No repeat trial without different capability.'}
+def apply_capability_result(engine):
+    with engine.lock,engine.db:
+        p=engine.get(PLAN['project']);results=p.setdefault('director_handoff_results',{}).setdefault(revision(),{})
+        if 'CAP-A' not in results:
+            results['CAP-A']=copy.deepcopy(CAP_A_RESULT)
+            engine.save(p);engine.event(PLAN['project'],'capability trial','CAP-A closed blocked at authoring gate; report independently verified. No production appointment. '+CAP_A_RESULT['evidence'])

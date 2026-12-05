@@ -1,5 +1,5 @@
 import unittest,copy
-from director_handoff import apply_reported_dispatch,handoff_view
+from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result
 from workflow_briefing import approval_desk,briefing,PROJECT
 from test_reset import Reset,PILOT
 class WorkflowBriefing(unittest.TestCase):
@@ -12,6 +12,12 @@ class WorkflowBriefing(unittest.TestCase):
   n=self.e.view(PROJECT)['unread'];apply_reported_dispatch(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
   p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
   w=briefing(self.e.view(PROJECT),h);self.assertEqual([a['status'] for a in w['lanes'][:2]],['prompt-sent-result-pending']*2);self.assertFalse(w['production_navigation']);self.assertIsNone(briefing(self.e.view(PILOT),None))
+ def test_capability_result_idempotent_and_not_new_role(self):
+  apply_reported_dispatch(self.e);p=self.e.get(PROJECT);before=copy.deepcopy((p['tasks'],p['roles']))
+  apply_capability_result(self.e);h=handoff_view(self.e,PROJECT);self.assertEqual(h['awaiting_results'],['ART-B']);self.assertTrue(h['all_sent'])
+  w=briefing(self.e.view(PROJECT),h);self.assertEqual(w['lanes'][1]['status'],'trial-closed-blocked');self.assertEqual(w['lanes'][0]['status'],'prompt-sent-result-pending')
+  self.assertIn('7431519598',w['lanes'][1]['evidence']);n=self.e.view(PROJECT)['unread'];apply_capability_result(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
+  p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

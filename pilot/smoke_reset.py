@@ -22,6 +22,7 @@ async def main():
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
+  assert (await view())['director_handoff']['awaiting_results']==['ART-B'];assert await page.locator('#directorRouting').get_by_text('CAP-A · trial-closed-blocked',exact=True).is_visible()
   assert (await view())['director_handoff']['all_sent'];assert await page.locator('#directorRouting').get_by_text('Both prompts reported sent. Do not send them again.').is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
   assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
