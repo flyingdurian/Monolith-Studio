@@ -53,12 +53,18 @@ def main():
                             assert 'Character art pending' in card.inner_text() and 'Isolated atelier proof' in card.inner_text()
                             assert '1 isolated workstation proof' in overview.inner_text() and 'physical layout unverified' in overview.inner_text()
                             page.locator('#overviewToggle').click()
+                            floor_button=page.locator('#floorRoles button[data-role="pixel-art"]')
+                            floor_button.press('Enter')
+                            assert floor_button.evaluate('(e)=>document.activeElement===e && e.getAttribute("aria-pressed")==="true"')
+                            assert page.locator('#stationName').inner_text()=='Pixel Art Director'
                             initial=page.request.get(url('/api/view')).json();before=initial['project']
                             diag=initial['readiness_diagnostics'];assert diag['project']==PROJECT
                             assert {r['task']:r['eligible'] for r in diag['rows']}=={t['id']:t['eligible'] for t in before['tasks']}
                             page.locator('#toggle').click();page.locator('#deskGuide').wait_for(state='visible')
                             assert 'Overall production order vs current specialist plan' in page.locator('[data-assignment-reconciliation]').inner_text()
-                            page.locator('#roles').get_by_role('button',name=before['roles'][test_role],exact=True).click()
+                            desk_button=page.locator('#roles').get_by_role('button',name=before['roles'][test_role],exact=True)
+                            desk_button.press('Enter')
+                            assert desk_button.evaluate('(e)=>document.activeElement===e && e.getAttribute("aria-pressed")==="true"')
                             task=page.locator('[data-task-id="'+test_task+'"]');task.wait_for(state='visible')
                             task.locator('details[data-readiness-task]').locator('summary').click()
                             assert task.locator('details[data-readiness-task]').evaluate('(e)=>e.open')
@@ -91,7 +97,25 @@ def main():
                             page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio' && !document.querySelector('main').inert && document.getElementById('refreshStatus').textContent.startsWith('Project switch failed')")
                             assert page.locator('#project').input_value()==PILOT
                             page.unroute(monolith_view)
-                            print('Project switch audit: delayed response hides old controls, failed switch restores previous project')
+                            # Two requests for the same newly selected project: a late failure must not undo the successful newer view.
+                            pending=[]
+                            page.route(monolith_view,lambda route:pending.append(route))
+                            with page.expect_request(monolith_view):
+                                page.locator('#project').select_option(PROJECT)
+                            with page.expect_request(monolith_view):
+                                page.locator('#refreshView').click()
+                            page.wait_for_timeout(100)
+                            assert len(pending)==2,pending
+                            pending[1].continue_()
+                            page.wait_for_function("p.repo===desiredRepo && p.repo==='flyingdurian/Monolith-Studio' && !document.querySelector('main').inert")
+                            pending[0].fulfill(status=503,content_type='application/json',body='{"error":"Late superseded failure"}')
+                            page.wait_for_function("loadingViews===0")
+                            assert page.locator('#project').input_value()==PROJECT
+                            assert page.locator('#refreshStatus').inner_text()==''
+                            page.unroute(monolith_view)
+                            page.locator('#project').select_option(PILOT)
+                            page.wait_for_function("p.repo===desiredRepo && p.repo==='flyingdurian/stickman-vancouver' && !document.querySelector('main').inert")
+                            print('Project switch audit: delayed response hides old controls, failed switch restores previous project, superseded failure ignored; keyboard role focus preserved')
                             assert page.locator('#exactEvidenceBar').is_hidden() and 'TEST ONLY: exact cached evidence' not in page.locator('#records').inner_text()
                             assert page.locator('[data-assignment-reconciliation]').count()==0
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
