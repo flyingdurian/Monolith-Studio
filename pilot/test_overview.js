@@ -16,3 +16,7 @@ const evidenceRoster=build(mon,monScene,()=>null,()=> 'unknown',layout);
 assert.equal(evidenceRoster.illustrated,2);assert.equal(evidenceRoster.hqDesks,2);assert.equal(evidenceRoster.atelierProofs,1);assert.equal(evidenceRoster.stations.length,3);assert.equal(evidenceRoster.stations[2].character,'Character art pending');assert.equal(evidenceRoster.stations[2].station,'Isolated atelier proof');assert.equal(evidenceRoster.companions.length,1);
 assert.equal(build(mon,monScene,()=>null,()=> 'unknown',{...layout,project:'other/project'}).atelierProofs,0);assert.equal(build(mon,monScene,()=>null,()=> 'unknown').hqDesks,0);
 console.log('Independent character, desk inspection, isolated proof counts; scoped evidence and no extra role passed');
+const {exactEvidence}=require('./studio_overview.js');
+const ref='https://github.com/a/b/issues/4#issuecomment-10',r={key:'comment:10',url:ref},proj={repo:'a/b',records:[r,{key:'comment:11',url:ref+'1'},{key:'outside',url:'https://github.com/a/c/issues/4'}]};
+assert.deepEqual(exactEvidence(proj,ref),[r]);assert.deepEqual(exactEvidence(proj,ref+'0'),[]);assert.deepEqual(exactEvidence(proj,'https://github.com/a/c/issues/4'),[]);assert.deepEqual(exactEvidence(proj,'http://github.com/a/b/issues/4'),[]);assert.equal(exactEvidence({...proj,records:[r,r]},ref).length,2);assert.deepEqual(exactEvidence(null,ref),[]);
+console.log('Exact evidence: no fuzzy match or cross-project lookup, missing and ambiguous handled');

@@ -23,6 +23,13 @@ def main():
         try:
             upgrade(engine,json.loads(Path(__file__).with_name('seed.json').read_text()))
             seed_monolith(engine);apply_reset(engine)
+            # Read-only evidence inspector test: exact current-project record and absent reference.
+            record_url='https://github.com/'+PROJECT+'/issues/4#issuecomment-999999991'
+            missing_url='https://github.com/'+PROJECT+'/issues/4#issuecomment-999999992'
+            with engine.lock,engine.db:
+                project=engine.get(PROJECT);t=project['tasks'][0];test_task=t['id'];test_role=t['role'];t['refs'] += [record_url,missing_url];engine.save(project)
+                record=dict(key='comment:999999991',kind='comment',url=record_url,title='Synthetic exact receipt',body='TEST ONLY: exact cached evidence',state='comment',updated='2026-12-04T00:00:00Z')
+                engine.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,record['key'],json.dumps(record)))
             preview=AtelierPreview.__new__(AtelierPreview)
             preview.files={k:png(i) for i,k in enumerate(LAYERS)}
             with bind_server() as server:
@@ -44,7 +51,30 @@ def main():
                             assert 'Character art pending' in card.inner_text() and 'Isolated atelier proof' in card.inner_text()
                             assert '1 isolated workstation proof' in overview.inner_text() and 'physical layout unverified' in overview.inner_text()
                             page.locator('#overviewToggle').click()
-                            before=page.request.get(url('/api/view')).json()['project']
+                            initial=page.request.get(url('/api/view')).json();before=initial['project']
+                            diag=initial['readiness_diagnostics'];assert diag['project']==PROJECT
+                            assert {r['task']:r['eligible'] for r in diag['rows']}=={t['id']:t['eligible'] for t in before['tasks']}
+                            page.locator('#toggle').click();page.locator('#deskGuide').wait_for(state='visible')
+                            page.locator('#roles').get_by_role('button',name=before['roles'][test_role],exact=True).click()
+                            task=page.locator('[data-task-id="'+test_task+'"]');task.wait_for(state='visible')
+                            task.locator('details[data-readiness-task]').locator('summary').click()
+                            assert task.locator('details[data-readiness-task]').evaluate('(e)=>e.open')
+                            task.locator('[data-evidence-url="'+record_url+'"]').click()
+                            assert page.locator('#evidenceHeading').evaluate('(e)=>e===document.activeElement')
+                            assert page.locator('#records article').count()==1
+                            assert 'TEST ONLY: exact cached evidence' in page.locator('#records').inner_text()
+                            assert page.locator('#evidenceQuery').is_disabled()
+                            task.locator('[data-evidence-url="'+missing_url+'"]').click()
+                            assert page.locator('#records article').count()==0 and 'not present' in page.locator('#exactEvidenceLabel').inner_text()
+                            page.locator('#clearExactEvidence').click();assert page.locator('#evidenceQuery').is_enabled()
+                            task.locator('[data-evidence-url="'+record_url+'"]').click()
+                            page.locator('#project').select_option(PILOT)
+                            page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio'")
+                            assert page.locator('#exactEvidenceBar').is_hidden() and 'TEST ONLY: exact cached evidence' not in page.locator('#records').inner_text()
+                            page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
+                            assert page.locator('#exactEvidenceBar').is_hidden()
+                            if page.locator('#desk').is_visible():page.locator('#toggle').click()
+                            print('Director desk: authoritative readiness, exact cached/missing evidence, focus, clear, project switch isolation passed')
                             page.locator('#atelierToggle').click()
                             page.wait_for_function('!document.getElementById("atelierInspect").disabled')
                             assert page.locator('#atelierCanvas img').count()==6

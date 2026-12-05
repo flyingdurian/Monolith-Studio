@@ -1,6 +1,7 @@
 """Read-only evidence-aware coordination and approval-prop projection."""
 import json,re,hashlib
 from lead_review import review_queue
+from engine import Engine
 PROJECT='flyingdurian/Monolith-Studio'
 BASE='https://github.com/'+PROJECT+'/issues/4#issuecomment-'
 def approval_desk(p):
@@ -58,3 +59,36 @@ def briefing(p,h,registry_rows=None):
     if queue['verified_pending']:next_action='Lead technical review pending for '+', '.join(queue['verified_pending'])+'; no creative decision requested.'
     elif inbox:next_action='Send Lead the report evidence for reconciliation; do not treat claims as verified or resend prompts.'
     return {'lead_review':queue,'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
+
+
+def readiness_diagnostics(p):
+    """Explain the existing eligibility projection, never authorize a transition.
+    Dependencies are recorded gates, not an independent validation of deliverables.
+    Multiple blockers may apply; stale/observed evidence is never promoted.
+    """
+    tasks=p['tasks'];by_id={t['id']:t for t in tasks};rows=[]
+    for t in tasks:
+        reasons=[];deps=[];d=t.get('dimensions',{});ready=d.get('readiness','unknown')
+        if t['state']!='ready':reasons.append('Recorded state: '+t['state'])
+        if t.get('stale'):reasons.append('Record is stale; reconcile current evidence')
+        if ready in ('await_delivery','await_review','await_dependency','await_decision','no_action'):reasons.append('Recorded readiness: '+ready.replace('_',' '))
+        if t.get('observed_delivery'):reasons.append('Delivery observation requires Lead reconciliation')
+        if t.get('observed_blocker'):reasons.append('Reported blocker requires reconciliation')
+        if t.get('repository_review_completed'):reasons.append('Repository review already completed')
+        for dep in t.get('deps',[]):
+            key,_,gate=dep.partition('@');gate=gate or 'integrated';other=by_id.get(key);met=Engine.dep_met(p,dep)
+            deps.append(dict(task=key,gate=gate,recorded_state=other['state'] if other else 'missing',met=met))
+            if not met:reasons.append('Dependency '+key+' requires '+gate)
+        busy=[x['id'] for x in tasks if x['id']!=t['id'] and x['role']==t['role'] and x['state'] in ('submitted','working')]
+        if busy:reasons.append('Same role has recorded active order: '+', '.join(busy))
+        if t['id']=='QA-004' and p.get('candidate_history'):reasons.append('Use exact candidate-specific QA order')
+        requirement=t.get('candidate_dependency')
+        if requirement:
+            c=next((c for c in p.get('candidate_history',[]) if c['id']==requirement),None)
+            if not c or not c.get('delivery_confirmed'):reasons.append('Exact candidate delivery not confirmed')
+            elif c.get('qa_reviewed'):reasons.append('Exact candidate already reviewed')
+        eligible=bool(t.get('eligible'))
+        if not eligible and not reasons:reasons.append('Activation unavailable; reconcile eligibility with Lead')
+        if eligible:reasons=['Existing activation rules permit manual submission; confirm conversation is not already active']
+        rows.append(dict(task=t['id'],eligible=eligible,reasons=reasons,dependencies=deps,recorded_state=t['state'],readiness=ready))
+    return dict(project=p['repo'],rows=rows,eligible_count=sum(r['eligible'] for r in rows),total=len(rows),notice='Read-only explanation of recorded activation rules. No live agent status, independent validation or approval implied.')

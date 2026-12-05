@@ -17,5 +17,11 @@
   const size=Math.max(1,Math.min(100,Math.floor(Number(limit)||25))),pages=Math.max(1,Math.ceil(rows.length/size)),index=Math.max(0,Math.min(pages-1,Math.floor(Number(page)||0)));
   return {rows:rows.slice(index*size,(index+1)*size),total:rows.length,page:index,pages,start:rows.length?index*size+1:0,end:Math.min(rows.length,(index+1)*size)};
  }
- root.MonolithOverview={build,evidencePage};if(typeof module!=='undefined')module.exports={build,evidencePage};
+ // Exact cached evidence only. No fuzzy match, cross-project lookup or network request.
+ function exactEvidence(project,url){
+  if(!project||typeof project.repo!=='string'||typeof url!=='string')return [];
+  try{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='github.com'||u.username||u.password||u.port||!u.pathname.startsWith('/'+project.repo+'/'))return [];}catch{return []}
+  return (project.records||[]).filter(r=>r.url===url);
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence};
 })(typeof window==='undefined'?globalThis:window);

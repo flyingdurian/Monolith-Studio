@@ -1,7 +1,7 @@
 import unittest,copy,json
 from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT,apply_visual_plan,VISUAL_PLAN,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,LAYOUT_PLAN,apply_layout_dispatch,apply_qa_a_result,QA_A_RESULT,apply_art_f_result,ART_F_RESULT
 from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
-from workflow_briefing import approval_desk,briefing,report_inbox,PROJECT
+from workflow_briefing import approval_desk,briefing,report_inbox,readiness_diagnostics,PROJECT
 from test_reset import Reset,PILOT
 class WorkflowBriefing(unittest.TestCase):
  def setUp(self):
@@ -85,4 +85,21 @@ class WorkflowBriefing(unittest.TestCase):
  def test_claim_not_approval(self):
   p={'tasks':[],'signals':{'x':{'kind':'approval_request','task':'A','detail':'Test','acknowledged':False}}}
   self.assertEqual(approval_desk(p)['visual_state'],'normal');self.assertEqual(len(approval_desk(p)['unreconciled_claims']),1)
+ def test_readiness_explains_existing_gate_and_does_not_mutate(self):
+  from coordination import CoordinationStudio
+  from engine import NOW
+  base=dict(role='lead',state='ready',deps=[],dimensions={},at=NOW())
+  def task(id,**kw):return dict(base,id=id,**{})|kw
+  p={'repo':PROJECT,'tasks':[task('A',deps=['B@validated','absent@accepted']),task('B',role='director',state='delivered'),task('C',state='working'),task('D',stale=True,observed_delivery={'url':'test'}),task('E',role='pixel-art',dimensions={'readiness':'await_decision'}),task('F',role='pixel-art',candidate_dependency='unavailable'),task('G',role='other'),task('QA-004',role='qa'),task('H',role='qa',candidate_dependency='reviewed'),task('I',role='other',repository_review_completed=True)],'candidate_history':[{'id':'reviewed','delivery_confirmed':True,'qa_reviewed':True}]}
+  for t in p['tasks']:
+   if t.get('stale'):t['at']='2000-01-01T00:00:00+00:00'
+   t['eligible']=CoordinationStudio.eligible(p,t)
+  prior=copy.deepcopy(p);r=readiness_diagnostics(p);rows={x['task']:x for x in r['rows']}
+  self.assertEqual(p,prior);self.assertEqual(r['eligible_count'],1);self.assertEqual(r['total'],10)
+  self.assertEqual(rows['A']['dependencies'],[dict(task='B',gate='validated',recorded_state='delivered',met=False),dict(task='absent',gate='accepted',recorded_state='missing',met=False)])
+  for key,needle in [('A','Same role'),('D','stale'),('D','Delivery observation'),('E','await decision'),('F','not confirmed'),('G','manual submission'),('QA-004','candidate-specific'),('H','already reviewed'),('I','already completed')]:self.assertTrue(any(needle in x for x in rows[key]['reasons']),(key,rows[key]))
+ def test_readiness_projects_match_authoritative_view(self):
+  for project in (PROJECT,PILOT):
+   p=self.e.view(project);before=copy.deepcopy(p);r=readiness_diagnostics(p)
+   self.assertEqual(r['project'],project);self.assertEqual({x['task']:x['eligible'] for x in r['rows']},{t['id']:t['eligible'] for t in p['tasks']});self.assertEqual(p,before)
 if __name__=='__main__':unittest.main()
