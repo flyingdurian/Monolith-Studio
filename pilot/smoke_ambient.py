@@ -40,7 +40,17 @@ async def main():
      for _ in range(12):frames.add(await page.evaluate(pixel));await page.wait_for_timeout(60)
      assert len(frames)==(2 if reduced=='no-preference' else 1),frames
      assert await page.evaluate('MonolithScene.positions()')==before
-     await page.locator('#ambientToggle').click();first=await page.evaluate(pixel);await page.wait_for_timeout(600);assert await page.evaluate(pixel)==first=='255,0,0,255'
+     if reduced=='no-preference':
+      assert await page.locator('#ambientToggle').get_attribute('aria-pressed')=='true'
+      await page.locator('#ambientToggle').click();first=await page.evaluate(pixel);await page.wait_for_timeout(600);assert await page.evaluate(pixel)==first=='255,0,0,255'
+      await page.locator('#ambientToggle').click();await page.emulate_media(reduced_motion='reduce')
+      await page.wait_for_function("document.getElementById('ambientToggle').disabled")
+     assert await page.locator('#ambientToggle').is_disabled()
+     assert await page.locator('#ambientToggle').get_attribute('aria-pressed')=='false'
+     assert 'reduced motion' in await page.locator('#ambientToggle').inner_text()
+     first=await page.evaluate(pixel);await page.wait_for_timeout(600);assert await page.evaluate(pixel)==first=='255,0,0,255'
+     await page.emulate_media(reduced_motion='no-preference');await page.wait_for_function("!document.getElementById('ambientToggle').disabled")
+     assert await page.locator('#ambientToggle').get_attribute('aria-pressed')=='true'
      await page.close()
     assert not errors,errors;await b.close();print('Ambient browser fixture passed: two frames, stationary actor, reduced motion, off=first frame, no page errors')
   finally:srv.shutdown();srv.server_close();e.db.close()

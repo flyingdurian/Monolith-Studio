@@ -59,6 +59,17 @@ async def main():
   assert await page.locator('#workflowBriefing').get_by_text('ART-D · delivered-technically-integrated',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('ART-E · delivered-technically-integrated',exact=True).is_visible()
   await page.locator('#overviewToggle').click();assert await page.locator('#studioOverview .roster-station').count()==len((await view())['project']['roles']);assert (await view())['studio_layout']['configured_workstations']==len((await view())['project']['roles']);assert not await page.locator('#sceneStage').is_visible();await page.locator('#overviewToggle').click();await page.wait_for_function('MonolithScene.ready()');await page.get_by_role('button',name='Open task desk',exact=True).click()
+  mobile=await b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
+  mobile.on('pageerror',lambda e:errors.append(str(e)))
+  await mobile.goto(scoped('/',MON));await mobile.wait_for_function('MonolithScene.ready()')
+  await mobile.locator('#stationOpen').click()
+  assert await mobile.locator('#desk').is_visible()
+  geom=await mobile.evaluate("()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,headerBottom:document.querySelector('header').getBoundingClientRect().bottom,roleTop:document.getElementById('roleTitle').getBoundingClientRect().top,focus:document.activeElement.id})")
+  assert geom['width']<=geom['viewport']+1 and geom['roleTop']>=max(0,geom['headerBottom']) and geom['focus']=='roleTitle',geom
+  await mobile.locator('#backStudio').click();assert not await mobile.locator('#desk').is_visible()
+  assert await mobile.locator('#stationOpen').evaluate('(e)=>document.activeElement===e')
+  await mobile.close()
+  print('Mobile workstation focus, no horizontal overflow, and return-to-studio passed',flush=True)
   assert not (await page.request.post(BASE+'/api/lead-review',data={})).ok
   print('Browser fixture: ART-D history, ART-E historical result, ART-F and QA-A prepared, exact roster overview, normal Lead workstation and no receipt mutation endpoint',flush=True)
   v=await view();r=await page.request.post(scoped('/api/action',MON),headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
