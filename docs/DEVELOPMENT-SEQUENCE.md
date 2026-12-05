@@ -1,0 +1,29 @@
+# Monolith Studio — Lead-owned development sequence
+
+Canonical issue #4 MON-ART-003; art PR #6; engineering PR #7. Director feedback comment 7430909475: r10 REFINE / NOT ACCEPTED; r1/r2 binding rejection; r3–r10 unaccepted. Direction C and B03 identity unchanged. Director retains scope, staffing, creative acceptance and merge authority; Lead owns technical sequencing and activation prompts; Art owns artistic execution. Operational plan recorded in #4; root guidance proposed on PR #7, no merge.
+
+## Diagnosis and staffing
+R10 independently retrieved: 13,047,639 bytes, SHA256 43abf56edd2bfb0e1ce27f44f3076ff84e12a198eab5a6ac67a88e55cb97efb1, 31 member hashes and CRC passed, atlas ce9f071a5f4497161f13633993adeb49370f2c1edb7902c3b276fba1ef683986, 24 distinct 128x160 RGBA frames. Contact sheet supports Director's concern: rigid torso and detached-looking limb roots. No fresh runtime gait measurement claimed. R9/R10 retained as history, not quality references. Existing renderer accepts arbitrary authored PNG frames, timings and anchors; no live rig required. Primary gap is organic animation craft and reliable authoring access, not engineering throughput.
+
+One bounded reset by current Art Director: establish whole-body contact/passing/lift poses, integrated shoulders/hips, fur continuity, weight transfer and coherent torso/head motion. Use full-body frame-by-frame drawing (e.g. free local Krita with onion skin) or purpose-built continuous skin/mesh with corrective shapes (e.g. Blender), then bake transparent frames. Tool availability and real authoring access within specialist chat NOT established; verify before choosing. No paid service or Director installation requested. Do not warp B03 neutral or tune another detached-limb rig. If a bounded proof cannot demonstrate coherent anatomy/identity, recommend considering ONE Character Animator / Technical Animation Artist under Art, not another general engineer. Requires practical key posing, joint/mesh correction or full-body illustration skill, actual editable asset export and shared Library/GitHub access using approved free tools. Trial deliverable one original Kapi side walk, editable poses/rig, transparent frames, anchor/timing/stride/contact metadata, native/enlarged stationary and traveling previews, provenance/hashes/limitations. Art assesses identity, Lead validates, Director accepts or declines. Another chat alone cannot supply missing tools. No new commission authorized.
+
+## Packages (subdivisions, not new commissions)
+| Key | Owner | Readiness | Prerequisite and exit |
+|---|---|---|---|
+| ART-A | Art Director | Conditional continuation | r10 feedback/B03 identity; integrated rough poses, then one satisfactory side walk |
+| ENG-A | Lead | Independent | B07-r2 and current renderer; offline heading/turn diagnostics and motion hold |
+| ENG-B | Lead | Independent | Registry/coordination engine; Director briefing, handoff and synthetic workflow choreography |
+| ART-B | Art | Independent if useful | Existing scene; remaining environment/prop/grounding refinements, no repeated batches |
+| REVIEW-A | Lead + Art | Blocked on exact ART-A delivery | Technical checks and artistic review, no acceptance |
+| GATE-A | Director | Blocked on satisfactory isolated candidate | Exact-revision creative decision, not production acceptance |
+| ART-C | Art | Blocked on GATE-A | Directional variants, turns/start-stop, human gait/actions after proven method |
+| ENG-C | Lead | Blocked on eligible directional gait | Measured swept footprints, stride, depth crossings and actor shadows; isolated tests |
+| GATE-B | Director | Blocked on integrated actual evidence | Explicit navigation/production acceptance and separate merge authorization |
+
+B07-r2 static envelope passed; r9 fixed-profile min 3.162px, desk threshold up to 170 opaque pixels. Not whole-direction clearance. Art need not wait for ENG-A/B. No new role/task or game repo changes. PRs stay drafts.
+
+## Activation ledger
+Lead continuation already received; supersedes unsent R10 Lead prompt. ART-A conditional continuation only if not already executing new organic workflow; private chat activity unknown. ART-B same existing assignment, no second activation. No new specialist activation unless Director authorizes staffing. 
+
+### Exact Art continuation prompt
+Continue MON-ART-003 under canonical issue #4 and draft PR #6. Read Director feedback comment 7430909475 and Lead development sequence. B05-r1/r2 rejection binding; r9/r10 unaccepted historical evidence. Do not refine or expand the detached-limb rigid torso approach. Prioritize one Kapi side-facing organic walk: establish anatomically integrated shoulders/hips, continuous fur and silhouette, weight transfer, coordinated spine/head/secondary movement and planted paws. Preserve B03 identity; author full-body contact/passing/lift poses and in-betweens, or use a purpose-built continuous skin/mesh with corrective shapes if you can actually author it with existing free tools. First inspect rough integrated poses at native and enlarged scale; complete one polished loop only if construction works. No neutral-sprite warping or mere stride/accessory tuning; no expansion to other directions or characters yet. Deliver editable source, aligned transparent PNG frames, anchors/timing, measured stride/contact metadata, stationary-ground and traveling previews, exact hashes, provenance and limitations in existing private Library and PR #6. If unable to produce coherent poses with available tools, report precise capability/access blocker instead of another mechanical rig variant. Continue independent environmental work if appropriate. Lead owns technical sequencing and will review directly in #4. No new commission, paid service, navigation activation, self-merge or final acceptance. Report next action, owner, dependencies, activation and Director decision.
