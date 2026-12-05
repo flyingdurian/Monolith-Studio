@@ -13,7 +13,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan
 from workflow_briefing import briefing
 from studio_layout import requirements
 from socketserver import ThreadingMixIn
@@ -100,6 +100,8 @@ def main():
     apply_art_d_result(engine)
     apply_visual_plan(engine)
     apply_art_e_dispatch(engine)
+    apply_art_e_result(engine)
+    apply_layout_plan(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'

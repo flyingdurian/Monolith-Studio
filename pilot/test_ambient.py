@@ -17,6 +17,9 @@ class AmbientTests(unittest.TestCase):
  def write(self): (self.root/'scene.json').write_text(json.dumps(self.m))
  def test_ambient_is_separate_from_character_motion(self):
   s=ScenePack(self.root);check_runtime_pack(s);self.assertEqual(s.public['ambient_layers'][0]['purpose'],'monitor');self.assertEqual(s.public['navigation']['nodes'],[]);self.assertEqual(len(s.public['actors'][0]['clips']['idle']['frames']),1)
+ def test_master_diagnostic_label_is_static_only(self):
+  self.m['character_review']='master-scale-diagnostic';self.write();self.assertEqual(ScenePack(self.root).public['character_review'],'master-scale-diagnostic')
+  self.m.pop('review_mode');self.write();self.assertRaises(ValueError,ScenePack,self.root)
  def test_invalid_ambient_bounds_purpose_duration_reuse_and_static_gate(self):
   for changes in ({'purpose':'walk'},{'rect':[1590,100,20,20]},{'asset':'crew'},{'frames':[{'rect':[0,0,20,20],'ms':10},{'rect':[20,0,20,20],'ms':250}]},{'frames':[{'rect':[0,0,10,20],'ms':250},{'rect':[20,0,20,20],'ms':250}]}):
    with self.subTest(changes=changes):

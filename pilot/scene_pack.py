@@ -73,6 +73,8 @@ class ScenePack:
         if m.get('review_mode')=='static-internal':
             need(not nodes and not hotspots and all('frames' not in l for l in layers) and all(set(a['clips'])=={'idle'} and len(a['clips']['idle']['frames'])==1 and not a['clips']['idle'].get('loop',True) and 'home' not in a and 'destinations' not in a for a in actors),'static review must be stationary and single-frame')
             self.public['review_mode']='static-internal'
+        if 'character_review' in m:
+            need(m.get('review_mode')=='static-internal' and m['character_review']=='master-scale-diagnostic','character diagnostic requires static internal review');self.public['character_review']=m['character_review']
         prop_hashes=set();prop_rects=[]
         for key,role,state in [('approval_prop','director','pending-review'),('lead_prop','lead','delivery-awaiting-lead-review')]:
             if key not in m:continue

@@ -33,18 +33,19 @@ async def main():
   assert (await page.request.get(scoped('/api/view',PILOT))).ok
   await peer.reload(wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");assert await page.locator('#project').input_value()==MON
   print('Concurrent browser tabs: independent selection, scoped assets, reload and cross-project write rejection passed',flush=True)
-  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-04' and h['all_sent']
-  assert h['parallel'][0]['id']=='ART-E' and h['parallel'][0]['manual_record']['evidence'].endswith('7432995368')
+  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-05' and not h['all_sent']
+  assert [a['id'] for a in h['parallel']]==['ART-F','QA-A'] and all(a['manual_record'] is None for a in h['parallel'])
   assert await page.locator('#workflowBriefing').get_by_text('CAP-A · trial-closed-blocked',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('ART-B · delivered-technically-integrated',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Lead workstation · normal',exact=True).is_visible()
-  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
-  assert (await view())['director_handoff']['awaiting_results']==['ART-E']
+  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==2
+  assert (await view())['director_handoff']['awaiting_results']==[]
   assert await page.locator('#workflowBriefing').get_by_text('ART-D · delivered-technically-integrated',exact=True).is_visible()
+  assert await page.locator('#workflowBriefing').get_by_text('ART-E · delivered-technically-integrated',exact=True).is_visible()
   await page.locator('#overviewToggle').click();assert await page.locator('#studioOverview .roster-station').count()==len((await view())['project']['roles']);assert (await view())['studio_layout']['configured_workstations']==len((await view())['project']['roles']);assert not await page.locator('#sceneStage').is_visible();await page.locator('#overviewToggle').click();await page.wait_for_function('MonolithScene.ready()');await page.get_by_role('button',name='Open task desk',exact=True).click()
   assert not (await page.request.post(BASE+'/api/lead-review',data={})).ok
-  print('Browser fixture: ART-D history, ART-E dispatch recorded, exact roster overview, normal Lead workstation and no receipt mutation endpoint',flush=True)
+  print('Browser fixture: ART-D history, ART-E historical result, ART-F and QA-A prepared, exact roster overview, normal Lead workstation and no receipt mutation endpoint',flush=True)
   v=await view();r=await page.request.post(scoped('/api/action',MON),headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
   await page.reload(wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.get_by_role('button',name='Open task desk',exact=True).click()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · pending-review',exact=True).is_visible()
