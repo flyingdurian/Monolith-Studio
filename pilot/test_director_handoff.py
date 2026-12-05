@@ -23,16 +23,16 @@ class DirectorHandoff(unittest.TestCase):
   self.assertFalse(handoff_view(self.e,MONOLITH)['all_sent'])
  def test_actual_wsgi_project_and_nonce(self):
   app=create_app(self.e);token=None
-  def req(path,data=None,auth=True):
+  def req(path,data=None,auth=True,scope=None):
    nonlocal token
    payload=json.dumps(data).encode() if data is not None else b''
-   env={'PATH_INFO':path,'REQUEST_METHOD':'POST' if data is not None else 'GET','HTTP_HOST':'127.0.0.1:19001','HTTP_ORIGIN':'http://127.0.0.1:19001','HTTP_X_MONOLITH_TOKEN':token if auth else '', 'CONTENT_LENGTH':str(len(payload)),'wsgi.input':io.BytesIO(payload)}
+   env={'QUERY_STRING':('project='+scope) if scope else '', 'PATH_INFO':path,'REQUEST_METHOD':'POST' if data is not None else 'GET','HTTP_HOST':'127.0.0.1:19001','HTTP_ORIGIN':'http://127.0.0.1:19001','HTTP_X_MONOLITH_TOKEN':token if auth else '', 'CONTENT_LENGTH':str(len(payload)),'wsgi.input':io.BytesIO(payload)}
    status=[];result=json.loads(b''.join(app(env,lambda s,h:status.append(s))));return status[0],result
   _,v=req('/api/view');token=v['token'];self.assertIsNone(v['director_handoff'])
   self.assertEqual(req('/api/director-handoff',{'repo':MONOLITH,'revision':revision(),'action':'ART-B'})[0],'400 Bad Request')
   self.assertEqual(req('/api/select',{'repo':MONOLITH})[0],'200 OK')
-  self.assertEqual(req('/api/director-handoff',{'repo':MONOLITH,'revision':revision(),'action':'ART-B'},False)[0],'403 Forbidden')
-  self.assertEqual(req('/api/director-handoff',{'repo':MONOLITH,'revision':revision(),'action':'ART-B'})[0],'200 OK')
-  self.assertIsNotNone(req('/api/view')[1]['director_handoff']['parallel'][0]['manual_record'])
+  self.assertEqual(req('/api/director-handoff',{'repo':MONOLITH,'revision':revision(),'action':'ART-B'},False,scope=MONOLITH)[0],'403 Forbidden')
+  self.assertEqual(req('/api/director-handoff',{'repo':MONOLITH,'revision':revision(),'action':'ART-B'},scope=MONOLITH)[0],'200 OK')
+  self.assertIsNotNone(req('/api/view',scope=MONOLITH)[1]['director_handoff']['parallel'][0]['manual_record'])
   req('/api/select',{'repo':PILOT});self.assertIsNone(req('/api/director-handoff')[1])
 if __name__=='__main__':unittest.main()

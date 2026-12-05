@@ -98,3 +98,8 @@ def apply_art_d_dispatch(engine):
         p=engine.get(PLAN['project']);rev=revision(NEXT_PLAN)
         if rev not in p.get('director_prior_plans',{}) and revision(current_plan(p))==rev:
             record_sent(engine,PLAN['project'],rev,'ART-D',ART_D_DISPATCH)
+
+ART_D_RESULT={'status':'delivered-technically-integrated','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7432217713','artifact_name':'mon-art-003-b07-r4.zip','report_sha256':'f7585fcac521d74ecd4963806fe8e755abde7e427f38e160e87b5152912b0fa5','report_bytes':10560500,'detail':'31 members independently verified; original 31-texture dual-prop static runtime validated, both inspection hotspots and verified receipt transitions; no creative acceptance.'}
+def apply_art_d_result(engine):
+    # Historical verified Lead result, not a claim that private scene files exist on this installation.
+    record_result(engine,PLAN['project'],revision(NEXT_PLAN),'ART-D',ART_D_RESULT)

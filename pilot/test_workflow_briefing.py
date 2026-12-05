@@ -1,4 +1,5 @@
 import unittest,copy,json
+from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT
 from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
 from workflow_briefing import approval_desk,briefing,report_inbox,PROJECT
 from test_reset import Reset,PILOT
@@ -37,6 +38,12 @@ class WorkflowBriefing(unittest.TestCase):
   before=copy.deepcopy(p);a=report_inbox(p,h);self.assertEqual(len(a),1);self.assertEqual(a[0]['status'],'unverified-claim');self.assertEqual(p,before);self.assertEqual(handoff_view(self.e,PROJECT)['awaiting_results'],['ART-D'])
   p['records'].append(row({**x,'summary':'different report'},6));self.assertTrue(all(q['conflicting_claims'] for q in report_inbox(p,h)))
   p['records']=[row({**x,'outcome':'blocked','artifact':None})];self.assertEqual(report_inbox(p,h)[0]['outcome'],'blocked')
+ def test_art_d_closed_without_local_art_or_acceptance(self):
+  apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);apply_art_d_dispatch(self.e)
+  p=self.e.get(PROJECT);before=copy.deepcopy((p['tasks'],p['roles']));apply_art_d_result(self.e)
+  h=handoff_view(self.e,PROJECT);self.assertEqual(h['awaiting_results'],[]);self.assertEqual(h['parallel'][0]['reconciled_result'],ART_D_RESULT)
+  w=briefing(self.e.view(PROJECT),h);self.assertEqual(w['lead_review']['visual_state'],'normal');self.assertEqual(w['approval_desk']['visual_state'],'normal')
+  n=self.e.view(PROJECT)['unread'];apply_art_d_result(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n);p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

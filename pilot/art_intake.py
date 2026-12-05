@@ -1,5 +1,5 @@
 """Immutable, checksum-verified incremental art intake. No code from archives is executed."""
-import argparse,hashlib,json,re,stat,tempfile,zipfile
+import argparse,hashlib,json,re,stat,tempfile,zipfile,io
 from pathlib import Path,PurePosixPath
 from scene_pack import ScenePack,png_size
 from art_decisions import DECISIONS
@@ -18,9 +18,9 @@ def safe(name):
 def intake(archive,expected_sha,store):
     archive=Path(archive);store=Path(store);require(SHA.fullmatch(expected_sha) is not None,'Expected archive SHA-256 required')
     require(archive.stat().st_size<=MAX_BYTES,'Archive exceeds limit')
-    payload=archive.read_bytes();require(digest(payload)==expected_sha,'Archive SHA-256 mismatch')
+    payload=archive.read_bytes();require(len(payload)<=MAX_BYTES and digest(payload)==expected_sha,'Archive size or SHA-256 mismatch')
     store.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(archive) as z:
+    with zipfile.ZipFile(io.BytesIO(payload)) as z:
         infos=z.infolist();require(1<=len(infos)<=512,'Archive member count')
         require(sum(i.file_size for i in infos)<=MAX_BYTES,'Uncompressed archive size exceeds limit')
         members={};casefold=set()

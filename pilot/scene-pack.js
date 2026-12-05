@@ -1,11 +1,11 @@
 /* Original layered scene player; animations are visual projections of recorded state. */
 window.MonolithScene=(()=>{
-let canvas,ctx,select,inspect,pack,images={},model,chosen,chosenActor,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[],approvalState='normal';
+let canvas,ctx,select,inspect,pack,images={},model,chosen,chosenActor,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[],approvalState='normal',leadState='normal';
 function fit(){if(!pack||!canvas)return;const ratio=pack.size[0]/pack.size[1],top=Math.max(0,canvas.getBoundingClientRect().top),height=Math.max(120,window.innerHeight-top-18);canvas.style.width='min(100%, '+Math.floor(height*ratio)+'px)'}
 const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const id=a=>a.id||a.role;
 const present=a=>!a.role||Boolean(model.roles[a.role]);
-const assetURL=a=>'/scene-assets/'+encodeURIComponent(pack.id)+'/'+encodeURIComponent(a);
+const assetURL=a=>'/scene-assets/'+encodeURIComponent(pack.id)+'/'+encodeURIComponent(a)+'?project='+encodeURIComponent(pack.project);
 function selectActor(a){if(!a)return;chosenActor=id(a);canvas.setAttribute('aria-label','Studio scene; selected '+(a.name||id(a)));if(a?.role&&model.roles[a.role])select(a.role);else if(a)inspect?.({id:id(a),name:a.name||id(a),portrait:actorPortrait(id(a),'neutral')})}
 // Sample only the clicked source pixel; do not retain a decoded alpha copy of every atlas.
 const sampleCanvas=document.createElement('canvas');sampleCanvas.width=sampleCanvas.height=1;
@@ -17,7 +17,7 @@ function sourceAlpha(h,x,y){
  return sampleCtx.getImageData(0,0,1,1).data[3]
 }
 function mount(c,onSelect,onInspect){canvas=c;ctx=c.getContext('2d');select=onSelect;inspect=onInspect;window.addEventListener('resize',fit);new ResizeObserver(fit).observe(c.parentElement);
- c.addEventListener('click',e=>{if(!pack||!loaded)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*pack.size[0]/r.width,y=(e.clientY-r.top)*pack.size[1]/r.height;let actor=MonolithMotion.pick(hit,x,y,sourceAlpha);if(actor){selectActor(actor);return}let hs=[...pack.hotspots,...(pack.approval_prop?[pack.approval_prop.hotspot]:[])].reverse().find(h=>x>=h.rect[0]&&y>=h.rect[1]&&x<h.rect[0]+h.rect[2]&&y<h.rect[1]+h.rect[3]);if(hs)selectActor(pack.actors.find(a=>present(a)&&(hs.role?a.role===hs.role:id(a)===hs.actor)))});
+ c.addEventListener('click',e=>{if(!pack||!loaded)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*pack.size[0]/r.width,y=(e.clientY-r.top)*pack.size[1]/r.height;let actor=MonolithMotion.pick(hit,x,y,sourceAlpha);if(actor){selectActor(actor);return}let hs=[...pack.hotspots,...(pack.approval_prop?[pack.approval_prop.hotspot]:[]),...(pack.lead_prop?[pack.lead_prop.hotspot]:[])].reverse().find(h=>x>=h.rect[0]&&y>=h.rect[1]&&x<h.rect[0]+h.rect[2]&&y<h.rect[1]+h.rect[3]);if(hs)selectActor(pack.actors.find(a=>present(a)&&(hs.role?a.role===hs.role:id(a)===hs.actor)))});
  c.addEventListener('keydown',e=>{if(!pack||!loaded||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;let a=pack.actors.filter(present);if(!a.length)return;e.preventDefault();let d=['ArrowLeft','ArrowUp'].includes(e.key)?-1:1,next=MonolithMotion.cycle(a.map(id),chosenActor,d);selectActor(a.find(x=>id(x)===next))});
 }
 function suspend(){if(canvas){canvas.style.imageRendering='';canvas.style.width='';canvas.style.aspectRatio=''}cancelAnimationFrame(frame);loadGeneration++;pack=null;loaded=false;images={};model=null;chosenActor=null;hit=[];runtimes.clear();lastTime=0}
@@ -26,7 +26,7 @@ function draw(t){
  if(!pack||!model)return;ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!loaded){ctx.fillStyle='#26362e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eee3ca';ctx.font='20px system-ui';ctx.fillText('Loading validated original artwork…',20,40);return}
  const animate=motion&&pack.review_mode!=='static-internal';const dt=lastTime?t-lastTime:0;lastTime=t;hit=[];
- let items=pack.layers.map(l=>({...l,kind:'layer',order:l.z}));if(pack.approval_prop){let p=pack.approval_prop;items.push({kind:'layer',asset:p[approvalState],rect:p.rect,order:p.z})}
+ let items=pack.layers.map(l=>({...l,kind:'layer',order:l.z}));if(pack.approval_prop){let p=pack.approval_prop;items.push({kind:'layer',asset:p[approvalState],rect:p.rect,order:p.z})}if(pack.lead_prop){let p=pack.lead_prop;items.push({kind:'layer',asset:p[leadState],rect:p.rect,order:p.z})}
  for(let a of pack.actors.filter(present)){
    let m=runtimes.get(id(a));if(!m){m=MonolithMotion.create(a,g);runtimes.set(id(a),m)}
    let s=stateFor(a.role);MonolithMotion.step(a,g,m,s,dt,t,animate);
@@ -46,8 +46,8 @@ function draw(t){
  }
  if(animate)frame=requestAnimationFrame(draw)
 }
-function update(m,p,role,deskState='normal'){
- approvalState=deskState==='pending-review'?'pending-review':'normal';
+function update(m,p,role,deskState='normal',workstationState='normal'){
+ approvalState=deskState==='pending-review'?'pending-review':'normal';leadState=workstationState==='delivery-awaiting-lead-review'?'delivery-awaiting-lead-review':'normal';
  model=p;if(role!==chosen)chosenActor=m.actors.find(a=>a.role===role)?id(m.actors.find(a=>a.role===role)):null;chosen=role;if(!pack||pack.id!==m.id||pack.project!==m.project){suspend();pack=m;model=p;chosen=role;chosenActor=m.actors.find(a=>a.role===role)?id(m.actors.find(a=>a.role===role)):null;g=MonolithMotion.graph(m.navigation);let gen=++loadGeneration;canvas.width=m.size[0];canvas.height=m.size[1];canvas.style.aspectRatio=m.size[0]+'/'+m.size[1];canvas.style.imageRendering=m.assets.some(a=>a.filter==='linear')?'auto':'pixelated';fit();draw(performance.now());
  Promise.all(m.assets.map(a=>new Promise((ok,fail)=>{let img=new Image();img.onload=()=>{if(img.naturalWidth!==a.size[0]||img.naturalHeight!==a.size[1])return fail(Error('asset dimensions'));if(gen===loadGeneration)images[a.id]=img;ok()};img.onerror=fail;img.src=assetURL(a.id)}))).then(()=>{if(gen===loadGeneration){loaded=true;draw(performance.now())}}).catch(()=>{if(gen===loadGeneration){ctx.fillStyle='#26362e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eee3ca';ctx.font='20px system-ui';ctx.fillText('Original scene load failed; use task desk.',20,40)}})
  }else if((!motion||pack.review_mode==='static-internal')&&loaded)draw(performance.now());return {page:1,pages:1,task:MonolithOffice.taskFor(p,role),state:stateFor(role)}

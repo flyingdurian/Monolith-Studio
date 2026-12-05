@@ -1,6 +1,7 @@
 """Monolith local server. Original office, no upstream runtime or dependencies."""
 import argparse, os, json, secrets, webbrowser
 from pathlib import Path
+from urllib.parse import parse_qs
 from wsgiref.simple_server import make_server
 from engine import Engine, github, TRANS
 from checkpoint import Studio,upgrade
@@ -12,7 +13,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result
 from workflow_briefing import briefing
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
@@ -21,31 +22,38 @@ class ThreadedServer(ThreadingMixIn, WSGIServer):
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
 def create_app(engine,office=None,fetch=github,poller=None,registry=None):
-    active=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
+    default_repo=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for pack in offices.values():check_runtime_pack(pack)
     def app(env,start):
-        nonlocal active
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
         def response(data,status='200 OK',mime='application/json'):
             if not isinstance(data,bytes):data=json.dumps(data).encode()
             start(status,[('Content-Type',mime),('Content-Length',str(len(data))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer')]);return [data]
         if host not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}'):return response({'error':'Invalid host'},'403 Forbidden')
         try:
+            # Scope belongs to the request, never to mutable process-global selection.
+            scopes=parse_qs(env.get('QUERY_STRING',''),keep_blank_values=True).get('project',[])
+            if len(scopes)>1 or (scopes and not scopes[0]):raise ValueError('Exactly one project scope required')
+            active=scopes[0] if scopes else default_repo
             if method=='POST':
                 if not path.startswith('/api/') or env.get('HTTP_ORIGIN') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}') or env.get('HTTP_X_MONOLITH_TOKEN')!=nonce:return response({'error':'Forbidden'},'403 Forbidden')
                 n=int(env.get('CONTENT_LENGTH') or 0)
                 if n<=0 or n>32000:raise ValueError('Invalid request size')
                 a=json.loads(env['wsgi.input'].read(n));repo=a.get('repo',active)
-                if path=='/api/action':engine.action(repo,a);active=repo
+                if path=='/api/select':
+                    # Compatibility endpoint: validate and return; never change another tab.
+                    if scopes and repo!=active:raise ValueError('Project scope mismatch')
+                    return response(engine.view(repo))
+                if repo!=active:raise ValueError('Project scope mismatch')
+                if path=='/api/action':engine.action(repo,a)
                 elif path=='/api/sync':
+                    with engine.lock:engine.get(repo)
                     if poller:
                         if not poller.run_once(repo,force=True):raise ValueError('GitHub rate limit cooldown; cached snapshot retained')
                     else:engine.sync(repo,fetch)
                 elif path=='/api/director-handoff':
-                    if repo!=active:raise ValueError('Select the correct project first')
                     return response(record_sent(engine,repo,a.get('revision'),a.get('action')))
-                elif path=='/api/select':engine.get(repo);active=repo
                 else:return response({'error':'Not found'},'404 Not Found')
                 return response(engine.view(active))
             if method!='GET':return response({'error':'Read only'},'405 Method Not Allowed')
@@ -57,6 +65,8 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
                 if scene and len(parts)==4 and parts[2]==scene.public['id'] and parts[3] in scene.files:return response(scene.files[parts[3]],'200 OK','image/png')
                 return response({'error':'Not found'},'404 Not Found')
             if path=='/office.js':return response((ROOT/'office.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
+            if path in ('/api/art-registry','/api/director-handoff','/agents','/status'):
+                with engine.lock:engine.get(active)
             if path=='/api/art-registry':return response(registry.view(active) if registry else {'project':active,'batches':[],'saved_review_selection':[],'events':[],'notice':'No local registry configured'})
             if path=='/api/director-handoff':return response(handoff_view(engine,active))
             if path=='/api/view':
@@ -85,6 +95,7 @@ def main():
     apply_capability_result(engine)
     apply_followup_plan(engine)
     apply_art_d_dispatch(engine)
+    apply_art_d_result(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

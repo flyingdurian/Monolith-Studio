@@ -61,6 +61,15 @@ class StaticReview(unittest.TestCase):
    m['approval_prop']['hotspot']['rect']=[316,314,82,66];m['layers'].append({'asset':'prop-normal','rect':[310,306,90,76],'z':497});(out/'scene.json').write_text(json.dumps(m))
    with self.assertRaises(ValueError):ScenePack(out)
    m['layers'].pop();(out/'scene.json').write_text(json.dumps(m))
+   for ident in ('lead-normal','lead-pending'):
+    a,b=asset(ident,40,42);b=b+ident.encode();a['sha256']=hashlib.sha256(b).hexdigest();(out/a['path']).write_bytes(b);m['assets'].append(a)
+   m['lead_prop']={'rect':[1134,235,40,42],'z':275,'normal':'lead-normal','delivery-awaiting-lead-review':'lead-pending','hotspot':{'role':'lead','rect':[1140,237,30,37]}}
+   (out/'scene.json').write_text(json.dumps(m));self.assertEqual(ScenePack(out).public['lead_prop']['hotspot']['role'],'lead')
+   m['lead_prop']['hotspot']['role']='director';(out/'scene.json').write_text(json.dumps(m))
+   with self.assertRaises(ValueError):ScenePack(out)
+   m['lead_prop']['hotspot']['role']='lead';m['lead_prop']['rect']=[310,306,40,42];m['lead_prop']['hotspot']['rect']=[310,306,30,37];(out/'scene.json').write_text(json.dumps(m))
+   with self.assertRaises(ValueError):ScenePack(out)
+   del m['lead_prop'];(out/'scene.json').write_text(json.dumps(m))
    with self.assertRaises(ValueError):compose(reg,out,.85,sources)
    m=json.loads((out/'scene.json').read_text());m['actors'][0]['clips']['idle']['frames']*=2;(out/'scene.json').write_text(json.dumps(m))
    with self.assertRaises(ValueError):ScenePack(out)

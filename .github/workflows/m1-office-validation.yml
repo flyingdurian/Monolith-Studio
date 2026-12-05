@@ -44,7 +44,7 @@ jobs:
       - name: Extracted package regression suite
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review test_direction_review test_director_handoff test_workflow_briefing test_lead_review
+          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review test_direction_review test_director_handoff test_workflow_briefing test_lead_review test_session_scope
           node test_motion.js
       - name: Browser dependencies (CI only)
         run: |

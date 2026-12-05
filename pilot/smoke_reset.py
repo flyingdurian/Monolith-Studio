@@ -1,5 +1,6 @@
 """Actual loopback/Chromium smoke; no writes to GitHub, no creative review artifacts."""
 import asyncio,json
+from urllib.parse import urlencode
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -8,8 +9,9 @@ async def main():
  async with async_playwright() as p:
   b=await p.chromium.launch(headless=True);page=await b.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR:',str(e),flush=True)))
   await page.goto(BASE,wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");await page.get_by_role('button',name='Open task desk',exact=True).click()
-  async def view():return await (await page.request.get(BASE+'/api/view')).json()
-  reg=await (await page.request.get(BASE+'/api/art-registry')).json();assert reg['project']==PILOT and reg['batches']==[] and reg['saved_review_selection']==[]
+  def scoped(path,repo):return BASE+path+'?'+urlencode({'project':repo})
+  async def view():return await (await page.request.get(scoped('/api/view',await page.locator('#project').input_value()))).json()
+  reg=await (await page.request.get(scoped('/api/art-registry',await page.locator('#project').input_value()))).json();assert reg['project']==PILOT and reg['batches']==[] and reg['saved_review_selection']==[]
   v=await view();p0=v['project'];assert p0['repo']==PILOT;assert all(not t['eligible'] for t in p0['tasks'] if t.get('candidate_dependency'));assert next(c for c in p0['candidate_history'] if c['candidate']['version']=='Rainline Yard 01')['qa_reviewed'];assert not next(t for t in p0['tasks'] if t['id']=='ART-005')['eligible']
   ready=next((t for t in p0['tasks'] if t['id']=='ENGINE-011' and t['eligible']),None)
   if ready:
@@ -21,7 +23,16 @@ async def main():
    await asyncio.sleep(1)
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
+  peer=await page.context.new_page();await peer.goto(scoped('/',PILOT),wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
+  assert await peer.locator('#project').input_value()==PILOT
+  await peer.evaluate('load()');assert await peer.locator('#project').input_value()==PILOT;assert (await view())['project']['repo']==MON
+  v=await view();asset=v['scene']['assets'][0]['id'];assetpath='/scene-assets/'+v['scene']['id']+'/'+asset
+  assert (await page.request.get(scoped(assetpath,MON))).ok;assert (await peer.request.get(scoped(assetpath,PILOT))).status==404
+  assert (await page.request.post(scoped('/api/action',PILOT),headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'seen'})).status==400
+  assert (await page.request.get(scoped('/api/view',PILOT))).ok
+  await peer.reload(wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");assert await page.locator('#project').input_value()==MON
+  print('Concurrent browser tabs: independent selection, scoped assets, reload and cross-project write rejection passed',flush=True)
   h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-03' and h['all_sent']
   assert h['parallel'][0]['manual_record']['evidence'].endswith('7432151807')
   assert await page.locator('#workflowBriefing').get_by_text('CAP-A · trial-closed-blocked',exact=True).is_visible()
@@ -29,15 +40,16 @@ async def main():
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Lead workstation · normal',exact=True).is_visible()
   assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
-  assert (await view())['director_handoff']['awaiting_results']==['ART-D']
+  assert (await view())['director_handoff']['awaiting_results']==[]
+  assert await page.locator('#directorRouting').get_by_text('ART-D · delivered-technically-integrated',exact=True).is_visible()
   assert not (await page.request.post(BASE+'/api/lead-review',data={})).ok
-  print('Browser fixture: ART-D dispatch migrated, no resend, normal Lead workstation and no receipt mutation endpoint',flush=True)
-  v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
+  print('Browser fixture: ART-D historical result migrated, no resend, normal Lead workstation and no receipt mutation endpoint',flush=True)
+  v=await view();r=await page.request.post(scoped('/api/action',MON),headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
   await page.reload(wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.get_by_role('button',name='Open task desk',exact=True).click()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · pending-review',exact=True).is_visible()
   v=await view();assert not (next(t for t in v['project']['tasks'] if t['id']=='MON-ART-003')['dimensions'].get('creative_acceptance')=='accepted')
   print('Browser fixture: recorded handoffs suppress resend; approval desk projects explicit decision request without acceptance',flush=True)
-  reg=await (await page.request.get(BASE+'/api/art-registry')).json();assert reg['project']==MON and len(reg['batches'])==1 and reg['saved_review_selection'][0]['id']=='mon-art-003-b07-r999';assert reg['batches'][0]['creative_status']=='review-only';assert reg['batches'][0]['scene']['actors'][2]['role'] is None
+  reg=await (await page.request.get(scoped('/api/art-registry',await page.locator('#project').input_value()))).json();assert reg['project']==MON and len(reg['batches'])==1 and reg['saved_review_selection'][0]['id']=='mon-art-003-b07-r999';assert reg['batches'][0]['creative_status']=='review-only';assert reg['batches'][0]['scene']['actors'][2]['role'] is None
   assert not (await page.request.post(BASE+'/api/art-registry',data={})).ok
   print('Actual runtime: verified saved registry scene, active-project read-only registry isolation passed',flush=True)
   await page.wait_for_function('MonolithScene.ready()',timeout=15000)
@@ -59,7 +71,7 @@ async def main():
   assert await pixel(900,690)==[16,32,48,255];assert await pixel(1200,810)==[68,102,119,255]
   # Isolated CI database: simulate recorded manual submission and working state, not actual agent activity.
   async def local_transition(state):
-   v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})
+   v=await view();r=await page.request.post(scoped('/api/action',MON),headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'transition','id':'MON-ART-003','state':state,'note':'CI fixture only; no prompt sent'})
    assert r.ok,await r.text()
   await local_transition('ready');await local_transition('submitted');await local_transition('working')
   await page.reload(wait_until='domcontentloaded')
@@ -75,6 +87,7 @@ async def main():
   else:raise AssertionError('Actual Monolith sync incomplete: '+str({k:q.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')}))
   assert not next(t for t in q['tasks'] if t['id']=='MON-ART-001')['eligible'];print('Real Monolith sync verified: specialist PR #2 observed, no duplicate activation',flush=True)
   await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
+  assert await peer.locator('#project').input_value()==PILOT;await peer.close()
   assert not await page.locator('#workflowBriefing').is_visible();assert not await page.locator('#directorRouting').is_visible()
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===640&&c.height===400');assert not await page.locator('#rolePortrait').is_visible();assert not errors,errors;print('Project-specific visual pack isolation, no page errors',flush=True);await b.close()
 if __name__=='__main__':asyncio.run(main())
