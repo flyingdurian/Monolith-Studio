@@ -1,0 +1,30 @@
+{
+  "id": "mon-art-003-b05-r9",
+  "stage": "animation",
+  "bytes": 7100919,
+  "sha256": "4995ea314efe92119dd33bce0fc8ed826798e1500a8e52d44ca53d7b62129165",
+  "files": 23,
+  "asset": "exports/kapi-walk-left-r9.png",
+  "atlas_sha256": "c9d18679603bdf20e5112a5fa97b636cba1f42dc906ad54db3f683a6cb695140",
+  "frames": 24,
+  "frame_size": [
+    128,
+    160
+  ],
+  "anchor": [
+    64,
+    156
+  ],
+  "duration_ms": 1200,
+  "stride_px": 42,
+  "modeled_speed_px_s": 35,
+  "direction": "left",
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "library_roundtrip": "verified",
+  "lead_receipt": "pending",
+  "binding_rejection": [
+    "B05-r1",
+    "B05-r2"
+  ]
+}

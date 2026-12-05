@@ -1,0 +1,92 @@
+{
+  "version": "1.0",
+  "plan": "MON-ART-003-handoff-2026-12-04-05",
+  "action": "ART-F",
+  "outcome": "delivered",
+  "artifact": {
+    "name": "mon-art-003-b07-r6.zip",
+    "sha256": "6972977fb9607d2e9aa7c4b0cf4ee1434fc1d70b5308adfddd30194ec5855bbf",
+    "bytes": 28428805
+  },
+  "summary": "Partial ART-F: source-derived 1672x1281 three-workstation static composition/geometry study, exact original HQ with 620x340 Pixel Art atelier annex and independent reusable desk/floor/equipment/trim layers; original two human identities and Kapi scale retained, pixel-art role has no invented actor. Two-instance south-corridor join study and 23 connected static swept-footprint segments verified offline. Full painterly Direction C annex and seamless illustrated modular kit not achieved; proposed alternative north threshold and narrow clearance require Lead review. No runtime/navigation/creative acceptance. Private Library byte-identical retrieval verified.",
+  "batch": "mon-art-003-b07-r6",
+  "stage": "interactions",
+  "declared_files": 64,
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "lead_receipt": "pending",
+  "scene_size": [
+    1672,
+    1281
+  ],
+  "original_region": [
+    0,
+    0,
+    1672,
+    941
+  ],
+  "module": {
+    "origin": [
+      860,
+      941
+    ],
+    "size": [
+      620,
+      340
+    ],
+    "north_entry": [
+      240,
+      290
+    ],
+    "south_entry": [
+      350,
+      170
+    ],
+    "standing_center": [
+      1100,
+      1210
+    ],
+    "desk_footprint": [
+      910,
+      1079,
+      297,
+      95
+    ],
+    "hotspot": {
+      "role": "pixel-art",
+      "rect": [
+        913,
+        961,
+        295,
+        213
+      ]
+    },
+    "depth": 1174,
+    "equipment_depth": 1175
+  },
+  "exports": {
+    "atelier-equipment.png": "008c05212e269d6f68cb9d975baed18a39f03fe2e02e6081c898c3b4533c50b5",
+    "atelier-floor.png": "387dda265647fc959739e2da7457dd1a98f1337e01bda9c835b7f06ee6fb782c",
+    "atelier-module-preview.png": "7940ba08a1771834c080f07e137a24f1804d84d57e024c77b246951fba1988db",
+    "atelier-south-cap.png": "1dc3b2be9b379b18b7606f99ca2b1bf70d18e908e27392c0a5cd10a9c6662ff6",
+    "atelier-trim.png": "d4fc2c646572f2b14b88e42fc960342d448d83f54912799a9c67e2f8e6b74da3",
+    "atelier-workbench-shadow.png": "e314dbebc2801350a0e24a0ae1fb39b2bafd7a2bc3ee5e948d075356be6c026e",
+    "atelier-workbench.png": "2d7be6cddcddb1b130cd9221807b65a98c1deb57f74a6a26772fa19057133180",
+    "hq-extended-base.png": "807035c05fa31a34b47410df1f8d2d12f7412c2930c78edbc79e17c1a23cd4cd",
+    "hq-three-station-proof.png": "6bd9bd73a2f915dd9d91902d104aa5154181f256b08ef3904d19689f25ea44ce"
+  },
+  "metadata": {
+    "layout.json": "5a8a5a877668b80bd7a5633ca1bae303e1582a11bf3ce5fa6b2535fe81c01afe",
+    "geometry-study.json": "1fbf1f8616edc9fc16e11f3542254e9987c760edad5b336f2d00a8f69f4f4e4a",
+    "module-inventory-diagnostic.json": "505c094be9795b3d5a7a625bf501df922432b0a4d2ad7a0a6df28355f7ddfc7d",
+    "module-join-validation.json": "3d03ff598f366e9c5097664c43e023948a39687695a974f09ff88888463c62d1",
+    "source/source-ledger.json": "7cf696a642167b282de1aae5eb25a44b1c2811fb404e4229b1e24cb534402515"
+  },
+  "source_archives": {
+    "B02-r2": "6d2eeea089439c7772d950492c5a116995523806ead5dcc3254f3a5e98871f5a",
+    "B07-r2": "1539c5faf28f26b6b1bfe63e6bfb084a6d9f30c8ed94668eb4bf2c663b28d39d",
+    "B07-r3": "526cb89d9bb66015b5af31978eeeb3c248e9371dd789fb66c99df9a7af12e2e7",
+    "B07-r4": "f7585fcac521d74ecd4963806fe8e755abde7e427f38e160e87b5152912b0fa5",
+    "B07-r5": "771909155c2f011737f06cf013d681a0c00349e801920a6bfa27a3c906b3a650"
+  }
+}

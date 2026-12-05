@@ -1,0 +1,106 @@
+{
+  "version": "1.0",
+  "plan": "MON-ART-003-handoff-2026-12-04-04",
+  "action": "ART-E",
+  "outcome": "delivered",
+  "artifact": {
+    "name": "mon-art-003-b07-r5.zip",
+    "sha256": "771909155c2f011737f06cf013d681a0c00349e801920a6bfa27a3c906b3a650",
+    "bytes": 21071162
+  },
+  "summary": "Partial ART-E delivery: original localized 60-frame window-rain ambient proof, 6s loop, editable trajectories and exact source/placement/atlas metadata. Direct B03 native-scale static diagnostics at 210/210/100 visible px are sharper than B04 enlargement, but independent full-body reauthoring gate remains unmet; diagnostics only, not selectable replacement sprites. Art-side byte-identical Library retrieval and member checks passed; independent Lead review pending.",
+  "batch": "mon-art-003-b07-r5",
+  "stage": "interactions",
+  "declared_files": 34,
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "lead_receipt": "pending",
+  "ambient": {
+    "purpose": "window-weather",
+    "id": "hq-window-rain-art-e",
+    "asset": "exports/window-rain-atlas.png",
+    "sha256": "cffcdc4dfddad93a6f1b8fedcda29fdc45d9bcf6201a484201f7104c52159b6f",
+    "atlas_size": [
+      2000,
+      978
+    ],
+    "rect": [
+      862,
+      0,
+      200,
+      163
+    ],
+    "z": 1,
+    "frame_count": 60,
+    "frame_ms": 100,
+    "total_ms": 6000,
+    "first_frame_sha256": "2418555132d838b42c7034f2d73b2e00027f06d0f6c361d065ec020c86757c91",
+    "mask_sha256": "62ea2612121605df2789226f6e6e78d485f0e6fc53275589fa4aabd7304f171e",
+    "editable_trajectories_sha256": "bffc02517fc52055d36c516d8ceb8ddfe0dcc75d80fa5af764e4d2c1af77c067",
+    "exporter_sha256": "b8fb4ca39c92100e2c78c95170d1d7e501922e7b3df74523a5d38d12cdcc38df"
+  },
+  "source_archives": {
+    "B02-r2": "6d2eeea089439c7772d950492c5a116995523806ead5dcc3254f3a5e98871f5a",
+    "B03-r1": "1cbf95e4ad16db911007b5833d93db8d5edaf6b536b5ce058d5fabef3aadfd2f",
+    "B04-r1": "17152c9928da1cf050a9115db9f6b5f64f164d62c4856691c119e27ed94077cd",
+    "B07-r1": "816115bdfe1bb9eb5768165b4ad1c7cb057bf07981ae801a2012a881fdb3b71a"
+  },
+  "diagnostic_actors": [
+    {
+      "id": "creative-director",
+      "role": "director",
+      "visible_height": 210,
+      "size": [
+        180,
+        224
+      ],
+      "anchor": [
+        90,
+        220
+      ],
+      "position": [
+        650,
+        505
+      ],
+      "sha256": "003edcbc850f95a1d62d4388e9edc034c69e4d70c45eca11403247bdb62ddb92",
+      "source_sha256": "15beb51190d96793442aa7964867495ee297b74205e1684c880997978c4346ed"
+    },
+    {
+      "id": "lead-developer",
+      "role": "lead",
+      "visible_height": 210,
+      "size": [
+        180,
+        224
+      ],
+      "anchor": [
+        90,
+        220
+      ],
+      "position": [
+        1410,
+        520
+      ],
+      "sha256": "f1da7bd0b031520dfe31daea09ef8f5f4a9acb54aa2c56fbfd6a329fb6e417c8",
+      "source_sha256": "c358210b6b4aec32e47b3383ee8799f7d2de5cc9167e49cd532dd027fa18c1c1"
+    },
+    {
+      "id": "kapi",
+      "visible_height": 100,
+      "size": [
+        128,
+        160
+      ],
+      "anchor": [
+        64,
+        156
+      ],
+      "position": [
+        1110,
+        535
+      ],
+      "sha256": "a4a9768bc853920b7fde95efd5d1465119698da55a017e93296414381206b4ae",
+      "source_sha256": "91a84fec15eb1bad00b11855f5b313152b6e8ac564259eac8454d03f14abacfc"
+    }
+  ]
+}

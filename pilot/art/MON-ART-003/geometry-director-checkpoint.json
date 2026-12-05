@@ -1,0 +1,32 @@
+{
+  "assignment": "MON-ART-003",
+  "creative_status": "review-only",
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "archives": [
+    {
+      "id": "mon-art-003-b07-r2",
+      "stage": "interactions",
+      "bytes": 3397269,
+      "sha256": "1539c5faf28f26b6b1bfe63e6bfb084a6d9f30c8ed94668eb4bf2c663b28d39d",
+      "files": 10,
+      "scope": "Geometry-only source delivery: manually authored floor and furniture footprints, four conservative walkable polygons, 18 connected nodes and 18 bidirectional edges."
+    },
+    {
+      "id": "mon-art-003-b05-r8",
+      "stage": "animation",
+      "bytes": 3124436,
+      "sha256": "f0b16c06e4c8af2a62d5a6f4dde6235b998439438af898a6b8cd730139d5266d",
+      "files": 22,
+      "scope": "Isolated Director blink, four distinct 128x160 RGBA cells; exact B04 neutral and alpha; 2400 ms."
+    }
+  ],
+  "lead_receipt": "pending",
+  "lead_prior_comments": [
+    7427521933,
+    7427527665
+  ],
+  "binding_rejection": [
+    "B05-r1",
+    "B05-r2"
+  ]
+}

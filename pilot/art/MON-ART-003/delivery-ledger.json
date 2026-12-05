@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "assignment": "MON-ART-003",
+  "canonical_issue": 4,
+  "library_folder": "/Monolith Studio Art Deliveries",
+  "archives": [
+    {
+      "filename": "mon-art-003-b01-r1.zip",
+      "bytes": 3175596,
+      "sha256": "282911860417d41cc1ba633beed76bcc530ca3da34d0c225ac1ba17409051275",
+      "stage": "environment",
+      "scope": "Existing full-resolution master, intake-envelope repack",
+      "library_roundtrip": "verified"
+    },
+    {
+      "filename": "mon-art-003-b02-r1.zip",
+      "bytes": 6936672,
+      "sha256": "9a13dbb05f918a6294ef3a21e3c0dc86f4c2311078bae7cc2f49c9f835a7023e",
+      "stage": "occlusion",
+      "scope": "Existing six-layer environment, intake-envelope repack",
+      "library_roundtrip": "verified"
+    },
+    {
+      "filename": "mon-art-003-b03-r1.zip",
+      "bytes": 3540251,
+      "sha256": "1cbf95e4ad16db911007b5833d93db8d5edaf6b536b5ce058d5fabef3aadfd2f",
+      "stage": "character-masters",
+      "scope": "New three separate transparent full-body masters, native pixels",
+      "library_roundtrip": "verified"
+    },
+    {
+      "filename": "mon-art-003-b04-r1.zip",
+      "bytes": 3653199,
+      "sha256": "17152c9928da1cf050a9115db9f6b5f64f164d62c4856691c119e27ed94077cd",
+      "stage": "miniatures",
+      "scope": "New three 128x160 static RGBA cells, native scene preview",
+      "library_roundtrip": "verified"
+    },
+    {
+      "filename": "mon-art-003-b05-r1.zip",
+      "bytes": 7939073,
+      "sha256": "a4e3b0329eb0173664639540b5d83ad58c7070c0dbb662e1f680e5a4469f50bd",
+      "stage": "animation",
+      "scope": "PARTIAL idle proof, cumulative fixed-position scene; no walk/delivery/portraits",
+      "library_roundtrip": "verified"
+    },
+    {
+      "filename": "MON-ART-002-v0.2.0.zip",
+      "bytes": 16236628,
+      "sha256": "71812ddf21442972374a0b894079d44ba9f4face0043f71b31a5d4550d49a523",
+      "stage": "historical",
+      "scope": "Original exploration archive, not production",
+      "library_roundtrip": "verified"
+    }
+  ],
+  "creative_status": "review-only",
+  "lead_receipt": "pending",
+  "supersedes_numbering": "Earlier combined Batch 01 is now B01 environment and B02 occlusion; both are immutable r1 repackages, same artwork."
+}
