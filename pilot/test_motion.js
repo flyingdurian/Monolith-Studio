@@ -41,3 +41,15 @@ assert.deepEqual(shRun.position,[25,100]);assert.deepEqual(shadowAt().rect,[-20,
 assert.equal(M.contactShadow(a,shRun,[128,40]),null);
 assert.equal(M.pick([actor,shadowAt()],5,5,()=>255).id,'npc');
 console.log('Actor-owned contact transform and hit-test isolation passed');
+
+// Fractional display time must not leave a gait frame one display sample late.
+const gait={stride:42,loop:true,frames:Array.from({length:24},(_,i)=>({ms:50,rect:[i*128,0,128,160]}))};
+const leftGraph=M.graph({nodes:[{id:'start',position:[240,156]},{id:'end',position:[80,156]}],edges:[['start','end']]});
+const leftActor={position:[240,156],home:'start',destinations:{diagnostic:'end'},speed:35,clips:{walk:gait},depth:'feet',z:0};
+for (const hz of [20,60,120]) {
+ const m=M.create(leftActor,leftGraph);m.clipName='walk';let prev=0;
+ for(let i=0;i<=Math.round(hz*2.4);i++){const t=i*1000/hz;M.step(leftActor,leftGraph,m,'diagnostic',t-prev,t);prev=t;const actual=gait.frames.indexOf(M.frameFor(gait,M.clipTime(gait,m,t)));assert.equal(actual,Math.floor((t+1e-7)/50)%24,`frame boundary ${hz}Hz @ ${t}`)}
+ assert(Math.abs(m.walkDistance-84)<1e-7);assert(Math.abs(m.position[0]-156)<1e-7);
+}
+assert.equal(M.frameFor(gait,49.9999),gait.frames[0]);assert.equal(M.frameFor(gait,50-1e-12),gait.frames[1]);assert.equal(M.frameFor(gait,1200-1e-12),gait.frames[0]);assert.equal(M.frameFor({...gait,loop:false},1200-1e-12),gait.frames[23]);assert.equal(M.frameFor(gait,1200,false),gait.frames[0]);
+console.log('Fractional display gait boundaries passed at 20/60/120Hz');

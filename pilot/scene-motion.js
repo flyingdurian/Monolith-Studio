@@ -24,7 +24,8 @@
  }
  // Optional artist-calibrated distance per complete walk cycle in native scene pixels.
  function clipTime(clip,m,t){return clip.stride&&m.clipName==='walk'?m.walkDistance/clip.stride*clip.frames.reduce((n,f)=>n+f.ms,0):t-m.clipStart}
- function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),left=animate?(clip.loop===false?Math.min(Math.max(0,t),duration-1):Math.max(0,t)%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
+ // Ignore sub-microsecond floating-point accumulation at exact frame boundaries.
+ function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),elapsed=Math.max(0,t)+1e-7,left=animate?(clip.loop===false?Math.min(elapsed,duration-1):elapsed%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
  // Reverse paint-order selection: skip transparent pixels, stop at opaque foreground.
  function pick(items,x,y,alpha){
    for(let i=items.length-1;i>=0;i--){
