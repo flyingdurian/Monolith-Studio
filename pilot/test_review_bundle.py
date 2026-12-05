@@ -67,6 +67,22 @@ class ReviewBundleTests(unittest.TestCase):
             calls=registry.return_value.receive.call_args_list
             self.assertEqual([(c.args[0].name,c.args[1]) for c in calls],[(k+'.zip',v) for k,v in {**SOURCES,**APPROVAL_SOURCE,**LEAD_SOURCE,**ART_E_SOURCE,**MASTER_SOURCE}.items()]+[('r6.zip',ART_F_SHA)])
             self.assertFalse(Path(build.call_args.args[0]).exists())
+    def test_art_g_opt_in_manifest_and_registry(self):
+        from review_bundle import build_from_archives, ART_G_SHA
+        from unittest.mock import patch
+        from atelier_preview import ART_G_LAYERS
+        with patch('review_bundle.Registry') as registry,patch('review_bundle.build',return_value={'ok':True}):
+            self.assertEqual(build_from_archives('/originals','out.zip','a'*40,True,Path('/originals/r6.zip'),Path('/originals/r7.zip')),{'ok':True})
+            self.assertEqual(registry.return_value.receive.call_args.args,(Path('/originals/r7.zip'),ART_G_SHA))
+            self.assertRaisesRegex(ValueError,'requires original ART-F',build_from_archives,'/originals','out.zip','a'*40,True,None,Path('/originals/r7.zip'))
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);files={}
+            for name in ('pilot/launch.py','headquarters/scene.json','run_review.py','atelier/candidate-floor.png'):
+                p=root/name;p.parent.mkdir(exist_ok=True);b=b'test';p.write_bytes(b);files[name]={'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+            m=dict(version='1.0',source_revision='a'*40,project='flyingdurian/Monolith-Studio',creative_status='review-only',production_navigation=False,offline=True,files=files)
+            (root/'bundle.json').write_text(json.dumps(m));self.assertRaisesRegex(ValueError,'comparison not enabled',verify,root)
+            m['atelier_candidate']=True;(root/'bundle.json').write_text(json.dumps(m));self.assertRaisesRegex(ValueError,'configuration',verify,root)
+            m['atelier_preview']=True;m['source_archives']={};(root/'bundle.json').write_text(json.dumps(m));self.assertRaisesRegex(ValueError,'replacement layer pins',verify,root)
     def test_path_escape_and_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);m=dict(version='1.0',source_revision='a'*40,project='flyingdurian/Monolith-Studio',creative_status='review-only',offline=True,production_navigation=False,files={'../escape':{},'pilot/launch.py':{},'headquarters/scene.json':{},'run_review.py':{}});(root/'bundle.json').write_text(json.dumps(m));self.assertRaises(ValueError,verify,root)

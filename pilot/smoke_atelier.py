@@ -3,7 +3,7 @@ import hashlib,json,struct,tempfile,threading,zlib
 from pathlib import Path
 from urllib.parse import urlencode
 from playwright.sync_api import sync_playwright
-from atelier_preview import AtelierPreview,PROJECT,LAYERS
+from atelier_preview import AtelierPreview,PROJECT,LAYERS,ART_G_LAYERS
 from launch import bind_server,create_app
 from coordination import CoordinationStudio,apply_reset
 from checkpoint import upgrade
@@ -31,7 +31,7 @@ def main():
                 record=dict(key='comment:999999991',kind='comment',url=record_url,title='Synthetic exact receipt',body='TEST ONLY: exact cached evidence',state='comment',updated='2026-12-04T00:00:00Z')
                 engine.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,record['key'],json.dumps(record)))
             preview=AtelierPreview.__new__(AtelierPreview)
-            preview.files={k:png(i) for i,k in enumerate(LAYERS)}
+            preview.files={k:png(i) for i,k in enumerate([*LAYERS,*ART_G_LAYERS])}
             with bind_server() as server:
                 server.set_app(create_app(engine,offline=True,default_project=PROJECT,atelier=preview))
                 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -134,6 +134,23 @@ def main():
                             assert page.locator('#atelierRetry').is_hidden()
                             assert page.locator('#atelierCanvas img').count()==6
                             print('Atelier load audit: transient layer failure and keyboard in-place retry passed')
+                            # Explicit baseline/candidate selection with exactly two replaced layers.
+                            variant=page.locator('#atelierVariant');assert variant.input_value()=='baseline'
+                            baseline=page.locator('#atelierCanvas img').evaluate_all('(imgs)=>imgs.map(i=>i.src)')
+                            failed_candidate=url('/atelier-assets/candidate-floor')
+                            page.route(failed_candidate,lambda route:route.abort())
+                            variant.select_option('candidate');page.locator('#atelierRetry').wait_for(state='visible')
+                            assert page.locator('#atelierInspect').is_disabled()
+                            page.unroute(failed_candidate);page.locator('#atelierRetry').press('Enter')
+                            page.wait_for_function('!document.getElementById("atelierInspect").disabled')
+                            candidate=page.locator('#atelierCanvas img').evaluate_all('(imgs)=>imgs.map(i=>i.src)')
+                            assert len(candidate)==6 and candidate[2:]==baseline[2:] and candidate[:2]!=baseline[:2]
+                            assert 'B07-r7 candidate (review only)' in page.locator('#atelierStatus').inner_text()
+                            variant.select_option('baseline');page.wait_for_function('!document.getElementById("atelierInspect").disabled')
+                            assert page.locator('#atelierCanvas img').evaluate_all('(imgs)=>imgs.map(i=>i.src)')==baseline
+                            # Leave candidate selected and verify switch resets it later.
+                            variant.select_option('candidate');page.wait_for_function('!document.getElementById("atelierInspect").disabled')
+                            print('ART-G comparison: exact two substitutions, candidate retry, original restore, review-only status passed')
                             assert page.locator('#atelierCanvas img').evaluate_all('(imgs)=>imgs.every(i=>i.complete&&i.naturalWidth===620)')
                             for key,data in preview.files.items():
                                 r=page.request.get(url('/atelier-assets/'+key));assert r.ok and hashlib.sha256(r.body()).digest()==hashlib.sha256(data).digest()
@@ -149,7 +166,7 @@ def main():
                                 raise
                             page.locator('#project').select_option(PILOT)
                             page.wait_for_function('document.getElementById("atelierToggle").hidden && p.repo===desiredRepo && p.repo!=="flyingdurian/Monolith-Studio"')
-                            assert page.locator('#atelierPanel').is_hidden() and page.locator('#atelierCanvas img').count()==0
+                            assert page.locator('#atelierPanel').is_hidden() and page.locator('#atelierCanvas img').count()==0 and page.locator('#atelierVariantWrap').is_hidden()
                             if page.locator('#studioOverview').is_hidden():page.locator('#overviewToggle').click()
                             page.wait_for_function("document.querySelectorAll('#studioOverview .roster-station').length===8")
                             assert '0 isolated workstation proofs' in page.locator('#studioOverview').inner_text()
@@ -157,7 +174,7 @@ def main():
                             page.locator('#overviewToggle').click()
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#atelierPanel').is_hidden()
-                            page.set_viewport_size({'width':390,'height':844});page.locator('#atelierToggle').click()
+                            page.set_viewport_size({'width':390,'height':844});page.locator('#atelierToggle').click();assert page.locator('#atelierVariant').input_value()=='baseline'
                             page.wait_for_function('!document.getElementById("atelierInspect").disabled')
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
                             page.locator('#atelierInspect').click()

@@ -16,7 +16,7 @@ from art_registry import Registry
 from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result,apply_art_f_result
 from workflow_briefing import briefing,readiness_diagnostics
 from studio_layout import requirements
-from atelier_preview import AtelierPreview
+from atelier_preview import AtelierPreview, ART_G_LAYERS
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -24,6 +24,8 @@ class ThreadedServer(ThreadingMixIn, WSGIServer):
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
 def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None):
+    if atelier and any(k in atelier.files for k in ART_G_LAYERS) and not offline:
+        raise ValueError("ART-G comparison is offline review only")
     identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
     default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
@@ -110,16 +112,18 @@ def verified_release(args):
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     m,identity=module.verified_identity(root)
     expected=root/'atelier' if m.get('atelier_preview') is True else None
-    if (args.atelier_preview.resolve() if args.atelier_preview else None)!=expected or args.initial_project!=m['project']:
+    if (args.atelier_preview.resolve() if args.atelier_preview else None)!=expected or args.initial_project!=m['project'] or bool(getattr(args,'atelier_candidate',False))!=(m.get('atelier_candidate') is True):
         raise ValueError('Verified review configuration does not match manifest')
     return identity
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
     release=verified_release(args)
+    if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
+    atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
@@ -141,7 +145,6 @@ def run_server(args,srv):
     apply_layout_dispatch(engine)
     apply_qa_a_result(engine)
     apply_art_f_result(engine)
-    atelier=AtelierPreview(args.atelier_preview) if args.atelier_preview else None
     app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release)
     srv.set_app(app)
     if not args.offline:poller.start()
