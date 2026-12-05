@@ -137,3 +137,7 @@ def apply_layout_dispatch(engine):
         if rev not in p.get('director_prior_plans',{}) and revision(current_plan(p))==rev:
             for action in ('ART-F','QA-A'):
                 record_sent(engine,PLAN['project'],rev,action,LAYOUT_DISPATCH)
+
+QA_A_RESULT={'status':'trial-closed-blocked','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7433391797','artifact_name':'Monolith-Studio-QA-A-blocker-report.md','report_sha256':'c5fe581ebedff449954c29504373e6a65475b2f3de5f1c58c1711c123bf81bce','report_bytes':15124,'detail':'Exact private blocker audit independently hash-verified. Package integrity and offline HTTP tests passed; independent duplicate-launch defect reproduced. Managed browser policy blocked interactive QA. Partial useful release evidence, not completed QA or permanent appointment.'}
+def apply_qa_a_result(engine):
+    record_result(engine,PLAN['project'],revision(LAYOUT_PLAN),'QA-A',QA_A_RESULT)

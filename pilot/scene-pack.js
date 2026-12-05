@@ -2,7 +2,7 @@
 window.MonolithScene=(()=>{
 let canvas,ctx,select,inspect,pack,images={},model,chosen,chosenActor,frame=0,loaded=false,loadGeneration=0,g,runtimes=new Map(),lastTime=0,hit=[],approvalState='normal',leadState='normal',ambientEnabled=true,lastAmbientDraw=-Infinity,ambientStart=null;
 function fit(){if(!pack||!canvas)return;const ratio=pack.size[0]/pack.size[1],top=Math.max(0,canvas.getBoundingClientRect().top),height=Math.max(120,window.innerHeight-top-18);canvas.style.width='min(100%, '+Math.floor(height*ratio)+'px)'}
-const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');let motion=!motionQuery.matches;
 const id=a=>a.id||a.role;
 const present=a=>!a.role||Boolean(model.roles[a.role]);
 const assetURL=a=>'/scene-assets/'+encodeURIComponent(pack.id)+'/'+encodeURIComponent(a)+'?project='+encodeURIComponent(pack.project);
@@ -57,4 +57,5 @@ function update(m,p,role,deskState='normal',workstationState='normal'){
 function actorPortrait(ident,expression){let a=pack?.actors.find(x=>id(x)===ident),asset=a?.portraits?.[expression]||a?.portraits?.neutral;return asset?assetURL(asset):null}
 function portrait(role){let a=pack?.actors.find(x=>x.role===role),s=stateFor(role);return a?actorPortrait(id(a),s==='blocked'?'concerned':s==='accepted'?'pleased':'neutral'):null}
 function setAmbient(enabled){ambientEnabled=!!enabled;if(pack&&loaded){cancelAnimationFrame(frame);lastAmbientDraw=-Infinity;ambientStart=null;draw(performance.now())}}
+motionQuery.addEventListener('change',()=>{motion=!motionQuery.matches;lastTime=0;setAmbient(ambientEnabled)});
 return {mount,suspend,update,setAmbient,portrait,actorPortrait,ready:()=>loaded,active:()=>!!pack,selectedActor:()=>chosenActor,positions:()=>Object.fromEntries([...runtimes].map(([id,m])=>[id,{position:[...m.position],state:m.state,clip:m.clipName,arrived:m.arrived}]))};})();

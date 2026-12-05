@@ -14,6 +14,30 @@ class ReviewBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);m=dict(version='1.0',creative_status='review-only',offline=True,production_navigation=False,files={'../escape':{},'pilot/launch.py':{},'headquarters/scene.json':{},'run_review.py':{}});(root/'bundle.json').write_text(json.dumps(m));self.assertRaises(ValueError,verify,root)
             m['production_navigation']=True;(root/'bundle.json').write_text(json.dumps(m));self.assertRaises(ValueError,verify,root)
+    def test_duplicate_bind_fails_cleanly_before_start(self):
+        import socket,launch
+        from unittest.mock import patch
+        with socket.socket() as occupied:
+            occupied.bind(('127.0.0.1',0));occupied.listen()
+            port=occupied.getsockname()[1]
+            with patch('launch.PORT',port):
+                with self.assertRaises(SystemExit) as caught:launch.bind_server()
+                self.assertIn('already in use',str(caught.exception))
+                self.assertIn('No second instance',str(caught.exception))
+    def test_default_project_and_unscoped_review_recovery(self):
+        from test_reset import Reset,MONOLITH,PILOT
+        from launch import create_app
+        t=Reset();t.setUp()
+        try:
+            app=create_app(t.e,offline=True,default_project=MONOLITH)
+            def read(scope=''):
+                status=[]
+                env=dict(PATH_INFO='/api/view',REQUEST_METHOD='GET',HTTP_HOST='127.0.0.1:19001',QUERY_STRING=scope)
+                out=json.loads(b''.join(app(env,lambda s,h:status.append(s))));self.assertEqual(status[0],'200 OK');return out['project']['repo']
+            self.assertEqual(read(),MONOLITH)
+            self.assertEqual(read('project='+PILOT),PILOT)
+            self.assertEqual(read(),MONOLITH)
+        finally:t.tearDown()
     def test_offline_api(self):
         from test_reset import Reset,MONOLITH
         from launch import create_app

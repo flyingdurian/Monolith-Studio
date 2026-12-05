@@ -1,5 +1,5 @@
 """Monolith local server. Original office, no upstream runtime or dependencies."""
-import argparse, os, json, secrets, webbrowser
+import argparse, os, json, secrets, webbrowser, errno
 from pathlib import Path
 from urllib.parse import parse_qs
 from wsgiref.simple_server import make_server
@@ -13,7 +13,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,apply_layout_dispatch,apply_qa_a_result
 from workflow_briefing import briefing
 from studio_layout import requirements
 from socketserver import ThreadingMixIn
@@ -22,8 +22,8 @@ class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False):
-    default_repo=engine.list()[0]['repo'];nonce=secrets.token_urlsafe(24)
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None):
+    default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for pack in offices.values():check_runtime_pack(pack)
     def app(env,start):
@@ -82,8 +82,19 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
         except Exception as e:return response({'error':str(e)[:400]},'400 Bad Request')
     return app
 
+def bind_server():
+    """Reserve the local port before any database migration, poller or browser open."""
+    try:return make_server('127.0.0.1',PORT,None,server_class=ThreadedServer)
+    except OSError as e:
+        if e.errno in (errno.EADDRINUSE,10048) or getattr(e,'winerror',None)==10048:
+            raise SystemExit(f'Monolith Studio could not start: local port {PORT} is already in use. If a review is already running, return to its terminal/browser; otherwise close the process using this port and try again. No second instance was started.') from None
+        raise
+
 def main():
     a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');args=a.parse_args()
+    with bind_server() as srv:run_server(args,srv)
+
+def run_server(args,srv):
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
@@ -103,7 +114,9 @@ def main():
     apply_art_e_result(engine)
     apply_layout_plan(engine)
     apply_layout_dispatch(engine)
-    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline)
+    apply_qa_a_result(engine)
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project)
+    srv.set_app(app)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'
     if args.initial_project:
@@ -111,5 +124,9 @@ def main():
         engine.get(args.initial_project);url+='/?'+urlencode({'project':args.initial_project})
     print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)
-    with make_server('127.0.0.1',PORT,app,server_class=ThreadedServer) as srv:srv.serve_forever()
+    try:srv.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:
+        poller.stop.set()
+        if args.offline:engine.db.close()
 if __name__=='__main__':main()

@@ -24,7 +24,9 @@ def verify(root):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--verify-only',action='store_true');p.add_argument('--no-browser',action='store_true');a=p.parse_args()
-    m=verify(ROOT);print('Verified private review package: '+m['source_revision'],flush=True)
+    try:m=verify(ROOT)
+    except (OSError,ValueError,KeyError,TypeError) as e:raise SystemExit('Review package verification failed. Extract a fresh exact archive before launching: '+str(e)) from None
+    print('Verified private review package: '+m['source_revision'],flush=True)
     if a.verify_only:return
     cmd=[sys.executable,'-B',str(ROOT/'pilot/launch.py'),'--offline','--initial-project',m['project'],'--scene-pack',str(ROOT/'headquarters'),'--data-dir',str(ROOT/'local-data')]
     if a.no_browser:cmd.append('--no-browser')

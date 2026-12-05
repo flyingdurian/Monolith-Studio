@@ -1,5 +1,5 @@
 import unittest,copy,json
-from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT,apply_visual_plan,VISUAL_PLAN,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,LAYOUT_PLAN,apply_layout_dispatch
+from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT,apply_visual_plan,VISUAL_PLAN,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,LAYOUT_PLAN,apply_layout_dispatch,apply_qa_a_result,QA_A_RESULT
 from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
 from workflow_briefing import approval_desk,briefing,report_inbox,PROJECT
 from test_reset import Reset,PILOT
@@ -63,6 +63,11 @@ class WorkflowBriefing(unittest.TestCase):
   self.assertTrue(all('7433343019' in a['manual_record']['evidence'] for a in h['parallel']))
   n=self.e.view(PROJECT)['unread'];apply_layout_dispatch(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
   p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
+ def test_qa_a_partial_result_closes_only_trial(self):
+  apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);apply_art_d_dispatch(self.e);apply_art_d_result(self.e);apply_visual_plan(self.e);apply_art_e_dispatch(self.e);apply_art_e_result(self.e);apply_layout_plan(self.e);apply_layout_dispatch(self.e)
+  p=self.e.get(PROJECT);before=copy.deepcopy((p['tasks'],p['roles']));apply_qa_a_result(self.e)
+  h=handoff_view(self.e,PROJECT);self.assertEqual(h['awaiting_results'],['ART-F']);self.assertEqual(h['parallel'][1]['reconciled_result'],QA_A_RESULT);self.assertTrue(h['all_sent'])
+  n=self.e.view(PROJECT)['unread'];apply_qa_a_result(self.e);self.assertEqual(n,self.e.view(PROJECT)['unread']);self.assertEqual((self.e.get(PROJECT)['tasks'],self.e.get(PROJECT)['roles']),before)
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)
