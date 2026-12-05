@@ -145,5 +145,5 @@ async def main():
   assert await page.locator('#sceneStage').evaluate('(e)=>!e.classList.contains("native-detail") && e.scrollLeft===0 && e.scrollTop===0')
   assert await peer.locator('#project').input_value()==PILOT;await peer.close()
   assert not await page.locator('#workflowBriefing').is_visible();assert not await page.locator('#directorRouting').is_visible()
-  assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===640&&c.height===400');assert not await page.locator('#rolePortrait').is_visible();assert not errors,errors;print('Project-specific visual pack isolation, no page errors',flush=True);await b.close()
+  assert await page.locator('#sceneStage').is_hidden() and await page.locator('#spacePending').is_visible();assert not await page.locator('#rolePortrait').is_visible();assert not errors,errors;print('Project-specific visual pack isolation, no page errors',flush=True);await b.close()
 if __name__=='__main__':asyncio.run(main())

@@ -17,13 +17,14 @@ from director_handoff import handoff_view,record_sent,apply_reported_dispatch,ap
 from workflow_briefing import briefing,readiness_diagnostics
 from studio_layout import requirements,validate_review_workstations
 from atelier_preview import AtelierPreview, ART_G_LAYERS
+from studio_directory import RoomCatalog,directory_view,scoped_layout
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None,room_catalogs=None):
     if atelier and any(k in atelier.files for k in ART_G_LAYERS) and not offline:
         raise ValueError("ART-G comparison is offline review only")
     identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
@@ -37,6 +38,12 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if not offline or release_identity is not None or atelier is not None or repo!=pack.project:
                 raise ValueError('Integrated workstation layout is a separate explicit offline diagnostic only')
             validate_review_workstations(engine.get(repo),pack.public)
+    catalogs=room_catalogs or {}
+    if catalogs and (not offline or release_identity is not None or atelier is not None):
+        raise ValueError('Authored room catalogs require explicit offline diagnostic')
+    for repo,catalog in catalogs.items():
+        if repo!=catalog.project or repo in offices:raise ValueError('Room catalog conflicts with project scene')
+        catalog.program(engine.get(repo))
     def app(env,start):
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
         def response(data,status='200 OK',mime='application/json'):
@@ -80,6 +87,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
                 return response(content,'200 OK','image/png') if content is not None else response({'error':'Not found'},'404 Not Found')
             if path.startswith('/scene-assets/'):
                 scene=offices.get(active);parts=path.split('/')
+                if len(parts)==4 and active in catalogs:scene=catalogs[active].by_scene.get(parts[2])
                 if scene and len(parts)==4 and parts[2]==scene.public['id'] and parts[3] in scene.files:return response(scene.files[parts[3]],'200 OK','image/png')
                 return response({'error':'Not found'},'404 Not Found')
             if path=='/office.js':return response((ROOT/'office.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
@@ -90,7 +98,15 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path=='/api/view':
                 with engine.lock:
                     p=engine.view(active);h=handoff_view(engine,active);preview=atelier.view(p) if atelier else None
-                    return response(dict(offline=offline,release_identity=identity,atelier_preview=preview,studio_layout=requirements(p,offices[active].public if active in offices else None,preview),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    rooms=parse_qs(env.get('QUERY_STRING',''),keep_blank_values=True).get('room',[])
+                    if len(rooms)>1 or (rooms and not rooms[0]):raise ValueError('Exactly one room scope required')
+                    pack=offices.get(active);directory=None
+                    if active in catalogs or pack is None:
+                        directory,selected=directory_view(p,catalogs.get(active),rooms[0] if rooms else None)
+                        if directory is not None:pack=selected
+                    elif rooms:raise ValueError('Project has no room directory')
+                    layout=scoped_layout(p,pack,directory) if directory else requirements(p,pack.public if pack else None,preview)
+                    return response(dict(offline=offline,release_identity=identity,atelier_preview=preview,studio_directory=directory,studio_layout=layout,workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=pack.public if pack else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -112,7 +128,7 @@ def verified_release(args):
     """
     if not getattr(args,'review_bundle',False):return None
     root=ROOT.parent
-    if not args.offline or args.registered_review or args.art_store or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
+    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
         raise ValueError('Verified review requires the packaged offline scene and no registry override')
     spec=importlib.util.spec_from_file_location('_monolith_review_verifier',root/'run_review.py')
     if spec is None or spec.loader is None:raise ValueError('Missing review verifier')
@@ -124,13 +140,20 @@ def verified_release(args):
     return identity
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
     release=verified_release(args)
     if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
     atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
+    catalogs={}
+    if getattr(args,'room_catalog',[]):
+        if not args.offline or release is not None or args.registered_review or atelier is not None:raise ValueError('Authored room catalogs require explicit offline diagnostic')
+        for path in args.room_catalog:
+            catalog=RoomCatalog(path)
+            if catalog.project in catalogs:raise ValueError('Only one room catalog per project')
+            catalogs[catalog.project]=catalog
     # Validate explicit scene files before creating local data. New integrated layout
     # review is never a verified release or automatic registry selection.
     explicit=[]
@@ -138,6 +161,7 @@ def run_server(args,srv):
         pack=ScenePack(root);check_runtime_pack(pack)
         if ('review_workstations' in pack.public or 'review_pose' in pack.public) and (not args.offline or release is not None or args.registered_review or atelier is not None):
             raise ValueError('Integrated workstation layout requires explicit standalone offline diagnostic')
+        if pack.project in catalogs:raise ValueError('Room catalog conflicts with project scene')
         explicit.append(pack)
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
@@ -162,7 +186,7 @@ def run_server(args,srv):
     apply_layout_dispatch(engine)
     apply_qa_a_result(engine)
     apply_art_f_result(engine)
-    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release)
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release,room_catalogs=catalogs)
     srv.set_app(app)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'

@@ -10,7 +10,7 @@ from art_decisions import check_runtime_pack
 from atelier_preview import extract as extract_atelier, ARCHIVE_SHA as ART_F_SHA, ART_G_SHA
 ROOT=Path(__file__).resolve().parent
 # Explicit allowlist: do not copy arbitrary files from the developer's checkout.
-RUNTIME='launch.py engine.py checkpoint.py original_checkpoint.py polling.py coordination.py scene_pack.py environment_preflight.py direction_c.py art_receipt.py art_decisions.py art_registry.py art_intake.py director_handoff.py workflow_briefing.py lead_review.py studio_layout.py atelier_preview.py protocol11.py scene_navigation.py art_batch01.py index.html office.js scene-pack.js scene-motion.js studio_overview.js seed.json'.split()
+RUNTIME='launch.py engine.py checkpoint.py original_checkpoint.py polling.py coordination.py scene_pack.py environment_preflight.py direction_c.py art_receipt.py art_decisions.py art_registry.py art_intake.py director_handoff.py workflow_briefing.py lead_review.py studio_layout.py studio_spaces.py studio_directory.py atelier_preview.py protocol11.py scene_navigation.py art_batch01.py index.html office.js scene-pack.js scene-motion.js studio_overview.js seed.json'.split()
 RUNTIME+=['assets/crew-atlas.png','assets/manifest.json']
 
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
