@@ -13,7 +13,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch,apply_art_d_result,apply_visual_plan
 from workflow_briefing import briefing
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
@@ -59,7 +59,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
             if method!='GET':return response({'error':'Read only'},'405 Method Not Allowed')
             if path=='/':return response((ROOT/'index.html').read_bytes(),'200 OK','text/html; charset=utf-8')
             if path=='/assets/crew-atlas.png':return response((ROOT/'assets/crew-atlas.png').read_bytes(),'200 OK','image/png')
-            if path in ('/scene-pack.js','/scene-motion.js'):return response((ROOT/path[1:]).read_bytes(),'200 OK','application/javascript; charset=utf-8')
+            if path in ('/scene-pack.js','/scene-motion.js','/studio_overview.js'):return response((ROOT/path[1:]).read_bytes(),'200 OK','application/javascript; charset=utf-8')
             if path.startswith('/scene-assets/'):
                 scene=offices.get(active);parts=path.split('/')
                 if scene and len(parts)==4 and parts[2]==scene.public['id'] and parts[3] in scene.files:return response(scene.files[parts[3]],'200 OK','image/png')
@@ -96,6 +96,7 @@ def main():
     apply_followup_plan(engine)
     apply_art_d_dispatch(engine)
     apply_art_d_result(engine)
+    apply_visual_plan(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

@@ -1,0 +1,47 @@
+"""Browser test with synthetic ambient pixels, never production artwork."""
+import asyncio,tempfile,json,threading,os,urllib.request,urllib.error,base64
+from pathlib import Path
+from playwright.async_api import async_playwright
+from launch import create_app,ThreadedServer,make_server
+from checkpoint import upgrade
+from original_checkpoint import apply_m12,seed_monolith
+from coordination import CoordinationStudio,apply_reset
+from scene_pack import ScenePack
+from test_ambient import ambient_fixture
+
+async def main():
+ with tempfile.TemporaryDirectory() as tmp:
+  root=Path(tmp);ambient_fixture(root/'scene');e=CoordinationStudio(root/'db');upgrade(e,json.loads(Path('seed.json').read_text()));apply_m12(e);seed_monolith(e);apply_reset(e)
+  srv=make_server('127.0.0.1',19001,create_app(e,ScenePack(root/'scene')),server_class=ThreadedServer);threading.Thread(target=srv.serve_forever,daemon=True).start()
+  try:
+   async with async_playwright() as p:
+    opts={'executable_path':'/usr/bin/chromium','args':['--no-sandbox']} if Path('/usr/bin/chromium').exists() else {}
+    b=await p.chromium.launch(headless=True,**opts);errors=[]
+    for reduced in ('no-preference','reduce'):
+     page=await b.new_page(viewport={'width':1200,'height':850},reduced_motion=reduced);page.on('pageerror',lambda e:errors.append(str(e)))
+     if os.environ.get('MONOLITH_LOCAL_TEST_BRIDGE')=='1':
+      # Local sandbox Chromium disallows loopback navigation; bridge actual HTTP only.
+      def transport(path,method='GET',data=None,token=None):
+       headers={'Origin':'http://127.0.0.1:19001','Content-Type':'application/json'}
+       if token:headers['X-Monolith-Token']=token
+       req=urllib.request.Request('http://127.0.0.1:19001'+path,data=data.encode() if data else None,headers=headers,method=method)
+       try:r=urllib.request.urlopen(req,timeout=15)
+       except urllib.error.HTTPError as ex:r=ex
+       with r:return [r.status,base64.b64encode(r.read()).decode(),r.headers.get('Content-Type','application/octet-stream')]
+      await page.expose_function('localTransport',transport)
+      await page.evaluate("""(()=>{window.fetch=async(path,opts={})=>{let [status,body]=await localTransport(path,opts.method||'GET',opts.body||null,opts.headers?.['X-Monolith-Token']||null);return {ok:status===200,status,json:async()=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body),x=>x.charCodeAt(0))))}};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');Object.defineProperty(HTMLImageElement.prototype,'src',{get:d.get,set:function(v){if(v.startsWith('/'))localTransport(v).then(([s,b,m])=>{d.set.call(this,s===200?'data:'+m+';base64,'+b:'data:image/png;base64,invalid')});else d.set.call(this,v)}})})()""")
+      html=Path('index.html').read_text()
+      for f in ['office.js','scene-motion.js','scene-pack.js','studio_overview.js']:html=html.replace('<script src="/'+f+'"></script>','<script>'+Path(f).read_text()+'</script>')
+      await page.set_content(html);await page.locator('#project option').first.wait_for(state='attached');await page.locator('#project').select_option('flyingdurian/Monolith-Studio')
+     else:await page.goto('http://127.0.0.1:19001/?project=flyingdurian%2FMonolith-Studio')
+     await page.wait_for_function('MonolithScene.ready()');await page.locator('#ambientToggle').wait_for()
+     pixel="Array.from(document.querySelector('#officeCanvas').getContext('2d').getImageData(110,110,1,1).data).join(',')"
+     frames=set();before=await page.evaluate('MonolithScene.positions()')
+     for _ in range(12):frames.add(await page.evaluate(pixel));await page.wait_for_timeout(60)
+     assert len(frames)==(2 if reduced=='no-preference' else 1),frames
+     assert await page.evaluate('MonolithScene.positions()')==before
+     await page.locator('#ambientToggle').click();first=await page.evaluate(pixel);await page.wait_for_timeout(600);assert await page.evaluate(pixel)==first=='255,0,0,255'
+     await page.close()
+    assert not errors,errors;await b.close();print('Ambient browser fixture passed: two frames, stationary actor, reduced motion, off=first frame, no page errors')
+  finally:srv.shutdown();srv.server_close();e.db.close()
+if __name__=='__main__':asyncio.run(main())

@@ -38,7 +38,7 @@ def receive_verified(engine,registry,project,rev,action,claim_sha,batch_id):
     row=disposition(row)
     if row['project']!=project or row['assignment']!='MON-ART-003' or row['archive_bytes']!=artifact['bytes'] or row['creative_status']!='review-only' or row['runtime_hold']:raise ValueError('Archive identity, bytes or creative gate mismatch')
     # ART-D is an explicitly source-only static interactions package.
-    if action=='ART-D' and (row['stage']!='interactions' or row['scene'] is not None):raise ValueError('ART-D requires a source-only interactions batch')
+    if action in ('ART-D','ART-E') and (row['stage']!='interactions' or row['scene'] is not None):raise ValueError(action+' requires a source-only interactions batch')
     evidence={'action':action,'claim_sha256':claim_sha,'report_url':claim['url'],'batch_id':batch_id,'archive_sha256':row['archive_sha256'],'archive_bytes':row['archive_bytes'],'verified_files':row['verified_files'],'stage':row['stage'],'creative_status':'review-only'}
     with engine.lock,engine.db:
         p=engine.view(project);h=handoff_view(engine,project)

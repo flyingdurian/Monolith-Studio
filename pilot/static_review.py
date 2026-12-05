@@ -17,10 +17,12 @@ SOURCES={
 }
 APPROVAL_SOURCE={'mon-art-003-b07-r3':'526cb89d9bb66015b5af31978eeeb3c248e9371dd789fb66c99df9a7af12e2e7'}
 LEAD_SOURCE={'mon-art-003-b07-r4':'f7585fcac521d74ecd4963806fe8e755abde7e427f38e160e87b5152912b0fa5'}
+PROPORTION_SCALE={"creative-director":1.4,"lead-developer":1.4,"kapi":1.05}
 PLACEMENTS={'creative-director':([650,505],'director','Creative Director'),'lead-developer':([1410,500],'lead','Lead Developer'),'kapi':([1110,535],None,'Kapi')}
 
-def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_approval=False,include_lead=False):
+def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_approval=False,include_lead=False,proportions_review=False):
     require(type(scale) in (int,float) and .7<=scale<=1.3,'Internal review scale must be 0.7..1.3')
+    require(not proportions_review or (scale==1.0 and include_grounding),'Proportions review requires grounded source at reference scale')
     sources=dict(sources or SOURCES)
     if not include_grounding:sources={k:v for k,v in sources.items() if not k.startswith('mon-art-003-b07-')}
     approval=None
@@ -69,6 +71,9 @@ def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_a
             for expr,pa in by_actor[ident].items():
                 pid=ident+'-'+expr;copy_asset(pa,portraits,pid);expressions[expr]=pid
             actor=dict(id=ident,name=name,position=pos,scale=a['scale']*scale,anchor=a['anchor'],z=0,depth='feet',clips={'idle':{'asset':aid,'frames':[{'rect':[0,0,*a['size']],'ms':1000}],'loop':False}},portraits=expressions)
+            if proportions_review:
+                actor['scale']*=PROPORTION_SCALE[ident]
+                if ident=='lead-developer':actor['position']=[1410,520]
             if role:actor['role']=role
             actors.append(actor)
         if grounding:
@@ -78,10 +83,12 @@ def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_a
             require(g.get('source_archive_hashes')=={'B02-r2':erow['archive_sha256'],'B04-r1':mrow['archive_sha256']},'Grounding source revision mismatch')
             require(len(g['assets'])==3 and {a['actor'] for a in g['assets']}==set(PLACEMENTS),'Expected one fixed shadow per actor')
             for a in g['assets']:
-                actor=next(x for x in actors if x['id']==a['actor']);pos=actor['position'];ident=actor['id']+'-contact'
-                require(a['scale']==actor['scale']==1 and a['position']==pos and a['anchor']==[64,20] and a['size']==[128,40] and a['rect']==[pos[0]-64,pos[1]-20,128,40] and a['z']==pos[1]-1,'Fixed shadow placement/depth mismatch')
+                actor=next(x for x in actors if x['id']==a['actor']);pos=PLACEMENTS[actor['id']][0];ident=actor['id']+'-contact'
+                require(a['scale']==1 and (proportions_review or actor['scale']==1) and a['position']==pos and a['anchor']==[64,20] and a['size']==[128,40] and a['rect']==[pos[0]-64,pos[1]-20,128,40] and a['z']==pos[1]-1,'Fixed shadow placement/depth mismatch')
                 # Never execute artist source; only copy exact verified texture bytes.
-                copy_asset(a,shadow_root,ident);m['layers'].append(dict(asset=ident,rect=a['rect'],z=a['z']))
+                copy_asset(a,shadow_root,ident)
+                if proportions_review:actor['contact_shadow']=dict(asset=ident,anchor=a['anchor'])
+                else:m['layers'].append(dict(asset=ident,rect=a['rect'],z=a['z']))
         m.update(id='hq-slice-003-static-review-r3-'+('grounded-' if grounding else 'unshadowed-')+str(round(scale*100)),assets=assets,actors=actors,hotspots=[],walkable=[],navigation={'nodes':[],'edges':[]},review_mode='static-internal')
         if approval:
             src,arow=approval;props=json.loads((src/'props.json').read_text(encoding='utf-8'))
@@ -99,13 +106,14 @@ def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_a
             v=props['state_variants'];require(v=={'neutral':'engineering-delivery-neutral','delivery-awaiting-lead-review':'engineering-delivery-awaiting-lead-review'},'Lead prop variants mismatch')
             for ident in v.values():copy_asset(next(a for a in props['assets'] if a['id']==ident),src,ident)
             m['lead_prop']={'rect':place['rect'],'z':place['z'],'normal':v['neutral'],'delivery-awaiting-lead-review':v['delivery-awaiting-lead-review'],'hotspot':props['hotspot']};m['id']+='-lead';sources.update(LEAD_SOURCE)
+        if proportions_review:m['id']+='-proportions'
         (root/'scene.json').write_text(json.dumps(m,indent=2),encoding='utf-8')
         pack=ScenePack(root);check_runtime_pack(pack)
-        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation; optional explicit approval prop hotspot','approval_prop':'recorded state binding; inspection only' if approval else 'none','lead_prop':'verified receipt binding; inspection only' if lead else 'none','grounding':'fixed 100% B07-r1 contact masks; no moving shadows' if grounding else 'none','source_ledger':'PR #6 4526a0a82ef54d21488136ede8e8611f262b4b29'}
+        evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'proportions_review':proportions_review,'actor_scales':{a['id']:a['scale'] for a in actors},'actor_positions':{a['id']:a['position'] for a in actors},'creative_status':'review-only','motion':'none; one-frame static display','placements':'provisional engineering positions; no navigation; optional explicit approval prop hotspot','approval_prop':'recorded state binding; inspection only' if approval else 'none','lead_prop':'verified receipt binding; inspection only' if lead else 'none','grounding':('actor-owned scaled contact masks; diagnostic only' if proportions_review else 'fixed 100% B07-r1 contact masks') if grounding else 'none','source_ledger':'PR #6 4526a0a82ef54d21488136ede8e8611f262b4b29'}
         (root/'review-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');root.rename(out)
     return evidence
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--store',required=True,type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--scale',type=float,default=1.0);p.add_argument('--no-grounding',action='store_true');p.add_argument('--approval-prop',action='store_true');p.add_argument('--lead-prop',action='store_true');a=p.parse_args()
-    print(json.dumps(compose(Registry(a.store),a.out,a.scale,include_grounding=not a.no_grounding,include_approval=a.approval_prop,include_lead=a.lead_prop),indent=2))
+    p=argparse.ArgumentParser();p.add_argument('--store',required=True,type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--scale',type=float,default=1.0);p.add_argument('--no-grounding',action='store_true');p.add_argument('--approval-prop',action='store_true');p.add_argument('--lead-prop',action='store_true');p.add_argument('--proportions-review',action='store_true');a=p.parse_args()
+    print(json.dumps(compose(Registry(a.store),a.out,a.scale,include_grounding=not a.no_grounding,include_approval=a.approval_prop,include_lead=a.lead_prop,proportions_review=a.proportions_review),indent=2))
 if __name__=='__main__':main()

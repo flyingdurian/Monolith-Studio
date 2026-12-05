@@ -86,4 +86,20 @@ class ScenePack:
             x,y,pw,ph=prop['rect'];hx,hy,hw,hh=hot['rect'];need(x<=hx and y<=hy and hx+hw<=x+pw and hy+hh<=y+ph,'hotspot must be contained in prop')
             need(all(x+pw<=a or a+aw<=x or y+ph<=b or b+bh<=y for a,b,aw,bh in prop_rects),'static props must not overlap')
             prop_hashes.update(hashes);prop_rects.append(prop['rect']);self.public[key]=prop
+        if 'ambient_layers' in m:
+            ambient=m['ambient_layers'];need(m.get('review_mode')=='static-internal' and m['version']=='1.1' and isinstance(ambient,list) and 1<=len(ambient)<=8,'ambient layers require stationary 1.1 review')
+            used={lookup[l['asset']]['sha256'] for l in layers}
+            for a in actors:
+                used.update(lookup[c['asset']]['sha256'] for c in a['clips'].values());used.update(lookup[v]['sha256'] for v in a.get('portraits',{}).values())
+                if a.get('contact_shadow'):used.add(lookup[a['contact_shadow']['asset']]['sha256'])
+            for k,states in (('approval_prop',('normal','pending-review')),('lead_prop',('normal','delivery-awaiting-lead-review'))):
+                if k in self.public:used.update(lookup[self.public[k][v]]['sha256'] for v in states)
+            seen=set()
+            for l in ambient:
+                need(isinstance(l,dict) and set(l)=={'id','purpose','asset','rect','z','frames'} and isinstance(l['id'],str) and ID.fullmatch(l['id']) and l['id'] not in seen,'ambient identity/fields');seen.add(l['id'])
+                need(l['purpose'] in ('window-weather','monitor','lighting','environment') and isinstance(l['asset'],str) and l['asset'] in lookup and rect(l['rect'],w,h) and num(l['z']),'ambient purpose/rect/depth')
+                a=lookup[l['asset']];need(a['sha256'] not in used,'ambient texture must be independent');used.add(a['sha256'])
+                fs=l['frames'];aw,ah=a['size'];need(isinstance(fs,list) and 2<=len(fs)<=120 and all(isinstance(f,dict) and set(f)=={'rect','ms'} and rect(f['rect'],aw,ah) and f['rect'][2:]==l['rect'][2:] and type(f['ms'])==int and 50<=f['ms']<=10000 for f in fs),'ambient aligned native frames, minimum 50ms')
+                need(500<=sum(f['ms'] for f in fs)<=60000,'ambient loop duration')
+            self.public['ambient_layers']=ambient
         self.project=m['project']

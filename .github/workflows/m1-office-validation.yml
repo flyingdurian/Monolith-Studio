@@ -44,8 +44,9 @@ jobs:
       - name: Extracted package regression suite
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review test_direction_review test_director_handoff test_workflow_briefing test_lead_review test_session_scope
+          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review test_direction_review test_director_handoff test_workflow_briefing test_lead_review test_session_scope test_ambient
           node test_motion.js
+          node test_overview.js
       - name: Browser dependencies (CI only)
         run: |
           python -m pip install playwright
@@ -61,3 +62,6 @@ jobs:
           trap 'kill "$PID" || true; tail -50 /tmp/monolith.log' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:19001/api/view >/dev/null && break; sleep 1; done
           python smoke_reset.py
+          kill "$PID"
+          wait "$PID" || true
+          python smoke_ambient.py
