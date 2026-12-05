@@ -76,6 +76,15 @@ class WorkflowBriefing(unittest.TestCase):
   self.assertEqual(h['parallel'][0]['reconciled_result'],ART_F_RESULT);self.assertEqual(h['parallel'][1]['reconciled_result'],QA_A_RESULT)
   self.assertIn('no active scene',ART_F_RESULT['detail']);self.assertIsNone(handoff_view(self.e,'flyingdurian/stickman-vancouver'))
   n=self.e.view(PROJECT)['unread'];apply_art_f_result(self.e);self.assertEqual(n,self.e.view(PROJECT)['unread']);p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
+ def test_assignment_reconciliation_preserves_parent_and_current_closure(self):
+  from workflow_briefing import assignment_reconciliation
+  from direction_c import apply_direction_c
+  apply_direction_c(self.e)
+  apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);apply_art_d_dispatch(self.e);apply_art_d_result(self.e);apply_visual_plan(self.e);apply_art_e_dispatch(self.e);apply_art_e_result(self.e);apply_layout_plan(self.e);apply_layout_dispatch(self.e);apply_qa_a_result(self.e)
+  p=self.e.view(PROJECT);before=copy.deepcopy(p);h=handoff_view(self.e,PROJECT);a=assignment_reconciliation(p,h);self.assertFalse(a['current_plan_closed']);self.assertEqual(p,before)
+  apply_art_f_result(self.e);p=self.e.view(PROJECT);before=copy.deepcopy(p);h=handoff_view(self.e,PROJECT);a=briefing(p,h)['assignment_reconciliation'];self.assertTrue(a['current_plan_closed']);self.assertEqual(a['parent']['id'],'MON-ART-003');self.assertEqual(a['parent']['readiness'],next(t for t in p['tasks'] if t['id']=='MON-ART-003')['dimensions']['readiness']);self.assertEqual([x['result'] for x in a['actions']],['delivered-verified','trial-closed-blocked']);self.assertEqual(p,before);self.assertIsNone(assignment_reconciliation(self.e.view(PILOT),h))
+  t=next(t for t in p['tasks'] if t['id']=='MON-ART-003');t['state']='approval';t['stale']=False;t.pop('observed_blocker',None);t['dimensions'].update(readiness='await_decision',creative_acceptance='pending');self.assertIn('Inspect recorded Director decision requests',briefing(p,h)['director_next'])
+  p['tasks']=[t for t in p['tasks'] if t['id']!='MON-ART-003'];self.assertIsNone(assignment_reconciliation(p,h)['parent'])
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

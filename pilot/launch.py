@@ -1,5 +1,5 @@
 """Monolith local server. Original office, no upstream runtime or dependencies."""
-import argparse, os, json, secrets, webbrowser, errno
+import argparse, os, json, secrets, webbrowser, errno, importlib.util
 from pathlib import Path
 from urllib.parse import parse_qs
 from wsgiref.simple_server import make_server
@@ -23,7 +23,8 @@ class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None):
+    identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
     default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for pack in offices.values():check_runtime_pack(pack)
@@ -80,7 +81,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path=='/api/view':
                 with engine.lock:
                     p=engine.view(active);h=handoff_view(engine,active);preview=atelier.view(p) if atelier else None
-                    return response(dict(offline=offline,atelier_preview=preview,studio_layout=requirements(p,offices[active].public if active in offices else None,preview),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    return response(dict(offline=offline,release_identity=identity,atelier_preview=preview,studio_layout=requirements(p,offices[active].public if active in offices else None,preview),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -96,11 +97,29 @@ def bind_server():
             raise SystemExit(f'Monolith Studio could not start: local port {PORT} is already in use. If a review is already running, return to its terminal/browser; otherwise close the process using this port and try again. No second instance was started.') from None
         raise
 
+def verified_release(args):
+    """Only the explicit packaged launcher path may report a verified release.
+    Recheck the local bundle before migrations; do not accept caller-supplied hashes.
+    """
+    if not getattr(args,'review_bundle',False):return None
+    root=ROOT.parent
+    if not args.offline or args.registered_review or args.art_store or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
+        raise ValueError('Verified review requires the packaged offline scene and no registry override')
+    spec=importlib.util.spec_from_file_location('_monolith_review_verifier',root/'run_review.py')
+    if spec is None or spec.loader is None:raise ValueError('Missing review verifier')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    m,identity=module.verified_identity(root)
+    expected=root/'atelier' if m.get('atelier_preview') is True else None
+    if (args.atelier_preview.resolve() if args.atelier_preview else None)!=expected or args.initial_project!=m['project']:
+        raise ValueError('Verified review configuration does not match manifest')
+    return identity
+
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
+    release=verified_release(args)
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
@@ -123,7 +142,7 @@ def run_server(args,srv):
     apply_qa_a_result(engine)
     apply_art_f_result(engine)
     atelier=AtelierPreview(args.atelier_preview) if args.atelier_preview else None
-    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier)
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release)
     srv.set_app(app)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'

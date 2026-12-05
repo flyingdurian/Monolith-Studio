@@ -45,6 +45,14 @@ def report_inbox(p,h):
         for x in items.values():out.append({**x,'conflicting_claims':len(items)>1})
     return out
 
+def assignment_reconciliation(p,h):
+    """Closure of a bounded handoff is not completion of the parent art order."""
+    if p.get('repo')!=PROJECT or h is None or h.get('project')!=PROJECT:return None
+    parent=next((t for t in p['tasks'] if t['id']=='MON-ART-003'),None)
+    actions=[dict(id=a['id'],sent=bool(a.get('manual_record')),result=a['reconciled_result']['status'] if a.get('reconciled_result') else None,evidence=a['reconciled_result']['evidence'] if a.get('reconciled_result') else None) for a in h['parallel']]
+    closed=bool(actions) and all(a['sent'] and a['result'] for a in actions)
+    return dict(parent=dict(id=parent['id'],state=parent['state'],readiness=parent.get('dimensions',{}).get('readiness','unknown'),creative_acceptance=parent.get('dimensions',{}).get('creative_acceptance','unknown'),eligible=bool(parent.get('eligible')),evidence=parent.get('refs',[])[:1]) if parent else None,plan=h['id'],current_plan_closed=closed,actions=actions,notice='Bounded specialist closure does not complete the overall production order, accept artwork, or authorize movement. No inferred live activity.')
+
 def briefing(p,h,registry_rows=None):
     if p['repo']!=PROJECT or h is None:return None
     lanes=[]
@@ -56,9 +64,11 @@ def briefing(p,h,registry_rows=None):
     queue=review_queue(p,h,inbox,registry_rows)
     waiting=h.get('awaiting_results',[])
     next_action='Send only the remaining authorized prompts, then return to Lead immediately.' if not h['all_sent'] else 'Notify Lead on result or blocker: '+', '.join(waiting)+'. Independent engineering need not wait.' if waiting else 'All current specialist results reconciled. No activation or Director decision needed. Continue independent Lead work during an active turn; no resend.'
+    approvals=approval_desk(p)
+    if h['all_sent'] and not waiting and approvals['recorded_requests']:next_action='Inspect recorded Director decision requests; current specialist closure does not resolve them.'
     if queue['verified_pending']:next_action='Lead technical review pending for '+', '.join(queue['verified_pending'])+'; no creative decision requested.'
     elif inbox:next_action='Send Lead the report evidence for reconciliation; do not treat claims as verified or resend prompts.'
-    return {'lead_review':queue,'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
+    return {'assignment_reconciliation':assignment_reconciliation(p,h),'lead_review':queue,'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approvals,'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
 
 
 def readiness_diagnostics(p):

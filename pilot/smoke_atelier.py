@@ -43,6 +43,8 @@ def main():
                             errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                             page.goto(url('/'),wait_until='domcontentloaded')
                             page.locator('#atelierToggle').wait_for(state='visible')
+                            assert 'release identity not verified' in page.locator('#releaseSummary').inner_text()
+                            page.locator('#releaseSummary').click();assert 'no verified private package identity' in page.locator('#releaseIdentity').inner_text();page.locator('#releaseSummary').click()
                             assert page.locator('#atelierPanel').is_hidden()
                             page.locator('#overviewToggle').click()
                             overview=page.locator('#studioOverview');overview.wait_for(state='visible')
@@ -55,6 +57,7 @@ def main():
                             diag=initial['readiness_diagnostics'];assert diag['project']==PROJECT
                             assert {r['task']:r['eligible'] for r in diag['rows']}=={t['id']:t['eligible'] for t in before['tasks']}
                             page.locator('#toggle').click();page.locator('#deskGuide').wait_for(state='visible')
+                            assert 'Overall production order vs current specialist plan' in page.locator('[data-assignment-reconciliation]').inner_text()
                             page.locator('#roles').get_by_role('button',name=before['roles'][test_role],exact=True).click()
                             task=page.locator('[data-task-id="'+test_task+'"]');task.wait_for(state='visible')
                             task.locator('details[data-readiness-task]').locator('summary').click()
@@ -71,6 +74,7 @@ def main():
                             page.locator('#project').select_option(PILOT)
                             page.wait_for_function("p.repo===desiredRepo && p.repo!== 'flyingdurian/Monolith-Studio'")
                             assert page.locator('#exactEvidenceBar').is_hidden() and 'TEST ONLY: exact cached evidence' not in page.locator('#records').inner_text()
+                            assert page.locator('[data-assignment-reconciliation]').count()==0
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#exactEvidenceBar').is_hidden()
                             if page.locator('#desk').is_visible():page.locator('#toggle').click()
@@ -110,6 +114,13 @@ def main():
                             assert before['tasks']==after['tasks'] and before['roles']==after['roles'] and len(after['roles'])==3
                             assert not errors,errors
                             print('Synthetic atelier browser: six layers, keyboard focus, scoped bytes, project switch cleanup, mobile fit, unchanged roles/tasks, no page errors')
+                            # Synthetic verified metadata exercises the alternate browser display only. Actual packaged launch is tested separately.
+                            identity=dict(mode='verified-offline-package',source_revision='a'*40,manifest_sha256='b'*64,verified_files=71,source_archives=9,creative_status='review-only',production_navigation=False)
+                            server.set_app(create_app(engine,offline=True,default_project=PROJECT,atelier=preview,release_identity=identity))
+                            page.reload(wait_until='domcontentloaded');page.wait_for_function("document.getElementById('releaseSummary').textContent.startsWith('Verified offline package')")
+                            page.locator('#releaseSummary').click();assert 'a'*40 in page.locator('#releaseIdentity').inner_text() and 'b'*64 in page.locator('#releaseIdentity').inner_text()
+                            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert not errors,errors
+                            print('Release identity UI: ordinary runtime and synthetic verified metadata, expandable exact hashes, mobile fit passed')
                         finally:browser.close()
                 finally:server.shutdown();thread.join(timeout=5)
         finally:engine.db.close()
