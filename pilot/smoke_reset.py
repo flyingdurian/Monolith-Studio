@@ -22,9 +22,18 @@ async def main():
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
+  assert (await view())['director_handoff']['all_sent'];assert await page.locator('#directorRouting').get_by_text('Both prompts reported sent. Do not send them again.').is_visible()
+  assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
+  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
+  v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
+  await page.reload(wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.get_by_role('button',name='Open task desk',exact=True).click()
+  assert await page.locator('#workflowBriefing').get_by_text('Approval desk · pending-review',exact=True).is_visible()
+  v=await view();assert not (next(t for t in v['project']['tasks'] if t['id']=='MON-ART-003')['dimensions'].get('creative_acceptance')=='accepted')
+  print('Browser fixture: recorded handoffs suppress resend; approval desk projects explicit decision request without acceptance',flush=True)
   reg=await (await page.request.get(BASE+'/api/art-registry')).json();assert reg['project']==MON and len(reg['batches'])==1 and reg['saved_review_selection'][0]['id']=='mon-art-003-b07-r999';assert reg['batches'][0]['creative_status']=='review-only';assert reg['batches'][0]['scene']['actors'][2]['role'] is None
   assert not (await page.request.post(BASE+'/api/art-registry',data={})).ok
   print('Actual runtime: verified saved registry scene, active-project read-only registry isolation passed',flush=True)
+  await page.wait_for_function('MonolithScene.ready()',timeout=15000)
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===1600&&c.height===900');canvas=page.locator('#officeCanvas');box=await canvas.bounding_box();await canvas.click(position={'x':box['width']*400/1600,'y':box['height']*600/900});assert 'Project Director' in await page.locator('#stationName').inner_text();assert await page.locator('#rolePortrait').is_visible();await page.wait_for_function("document.getElementById('rolePortrait').naturalWidth===512");print('Synthetic compatibility fixture: variable-size native scene, hotspot and portrait passed (not creative art)',flush=True)
   box=await canvas.bounding_box()
   await canvas.click(position={'x':box['width']*650/1600,'y':box['height']*650/900})
@@ -59,5 +68,6 @@ async def main():
   else:raise AssertionError('Actual Monolith sync incomplete: '+str({k:q.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')}))
   assert not next(t for t in q['tasks'] if t['id']=='MON-ART-001')['eligible'];print('Real Monolith sync verified: specialist PR #2 observed, no duplicate activation',flush=True)
   await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
+  assert not await page.locator('#workflowBriefing').is_visible();assert not await page.locator('#directorRouting').is_visible()
   assert await page.locator('#officeCanvas').evaluate('(c)=>c.width===640&&c.height===400');assert not await page.locator('#rolePortrait').is_visible();assert not errors,errors;print('Project-specific visual pack isolation, no page errors',flush=True);await b.close()
 if __name__=='__main__':asyncio.run(main())

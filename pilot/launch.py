@@ -12,7 +12,8 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch
+from workflow_briefing import briefing
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -58,7 +59,10 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
             if path=='/office.js':return response((ROOT/'office.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
             if path=='/api/art-registry':return response(registry.view(active) if registry else {'project':active,'batches':[],'saved_review_selection':[],'events':[],'notice':'No local registry configured'})
             if path=='/api/director-handoff':return response(handoff_view(engine,active))
-            if path=='/api/view':return response(dict(director_handoff=handoff_view(engine,active),project=engine.view(active),projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+            if path=='/api/view':
+                with engine.lock:
+                    p=engine.view(active);h=handoff_view(engine,active)
+                    return response(dict(workflow_briefing=briefing(p,h),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -77,6 +81,7 @@ def main():
         packs[pack.project]=pack
     for pack in packs.values():record_batch01(engine,pack)
     apply_art_decisions(engine)
+    apply_reported_dispatch(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

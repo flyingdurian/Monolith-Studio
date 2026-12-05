@@ -17,7 +17,7 @@ def handoff_view(engine,project):
         out['all_sent']=all(a['manual_record'] is not None for a in out['parallel'])
         return out
 
-def record_sent(engine,project,rev,action_id):
+def record_sent(engine,project,rev,action_id,evidence=None):
     if project!=PLAN['project'] or rev!=revision():raise ValueError('Wrong project or stale handoff revision; refresh and verify')
     if action_id not in {a['id'] for a in PLAN['parallel']}:raise ValueError('Unknown handoff action')
     with engine.lock,engine.db:
@@ -25,5 +25,11 @@ def record_sent(engine,project,rev,action_id):
         ack=p.setdefault('director_handoffs',{}).setdefault(rev,{})
         if action_id not in ack:
             ack[action_id]={'state':'director-reported-prompt-sent','at':NOW()}
+            if evidence:ack[action_id]['evidence']=evidence
             engine.save(p);engine.event(project,'director handoff',action_id+' prompt reported sent; private execution unknown')
     return handoff_view(engine,project)
+
+DISPATCH_EVIDENCE='https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431504346'
+def apply_reported_dispatch(engine):
+    """Curated Director confirmation of these exact two prompts, not live execution."""
+    for action in ('ART-B','CAP-A'):record_sent(engine,PLAN['project'],revision(),action,DISPATCH_EVIDENCE)
