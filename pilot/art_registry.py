@@ -5,7 +5,7 @@ import argparse,json,sqlite3,tempfile
 from contextlib import closing
 from pathlib import Path
 from art_intake import intake,digest,require,BATCH,SHA,MAX_BYTES
-from art_decisions import DECISIONS,REJECTED_TEXTURES,check_runtime_pack
+from art_decisions import DECISIONS,REJECTED_TEXTURES,HELD_ARCHIVES,HELD_TEXTURES,HOLD_EVIDENCE,motion_hold,check_runtime_pack
 from scene_pack import ScenePack
 from engine import NOW
 
@@ -25,7 +25,8 @@ def disposition(row):
     known=DECISIONS.get(row['archive_sha256'])
     scene=row.get('scene')
     blocked=bool(known or (scene and (scene['id'] in {x['scene'] for x in DECISIONS.values()} or set(scene['assets'].values())&REJECTED_TEXTURES)))
-    return {**row,'creative_status':'rejected' if blocked else 'review-only','creative_evidence':known.get('evidence') if known else None,'review_selectable':bool(scene and not blocked)}
+    hold=bool(row['archive_sha256'] in HELD_ARCHIVES or (scene and (set(scene['assets'].values())&HELD_TEXTURES or motion_hold(scene['actors'],scene['navigation_nodes']))))
+    return {**row,'creative_status':'rejected' if blocked else 'review-only','creative_evidence':known.get('evidence') if known else HOLD_EVIDENCE if hold else None,'runtime_hold':hold,'review_selectable':bool(scene and not blocked and not hold)}
 
 class Registry:
     def __init__(self,store):

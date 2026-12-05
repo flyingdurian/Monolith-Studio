@@ -1,0 +1,27 @@
+/* Recorded roster only: no phantom desks, no inferred agent activity. */
+(function(root){
+ function build(project,scene,taskFor,stateFor,layout){
+  const roles=Object.entries(project.roles||{}),actors=(scene?.actors||[]),byRole=new Map(actors.filter(a=>a.role).map(a=>[a.role,a]));
+  const evidence=layout&&layout.project===project.repo?layout.workstation_evidence||{}:{};
+  const stations=roles.map(([role,name])=>{const task=taskFor(project,role),actor=byRole.get(role);return {role,name,actor:actor?.id||null,character:actor?'Illustrated character':'Character art pending',station:({'hq-desk-inspection':'HQ desk inspection','isolated-atelier-proof':'Isolated atelier proof','integrated-workstation-review':'Integrated workstation review'})[evidence[role]]||'Workstation evidence pending',workstationEvidence:['hq-desk-inspection','isolated-atelier-proof','integrated-workstation-review'].includes(evidence[role])?evidence[role]:null,task:task?.id||null,title:task?.title||null,state:task?.stale?'stale':task?.observed_blocker?'blocked':task?.observed_delivery?'review':stateFor(task),stale:!!task?.stale}});
+  return {stations,companions:actors.filter(a=>!a.role).map(a=>({id:a.id,name:a.name||a.id})),floorCapacity:12,floors:Array.from({length:Math.ceil(stations.length/12)},(_,i)=>stations.slice(i*12,i*12+12).map(a=>a.role)),illustrated:stations.filter(a=>a.actor).length,hqDesks:stations.filter(a=>a.workstationEvidence==='hq-desk-inspection').length,atelierProofs:stations.filter(a=>a.workstationEvidence==='isolated-atelier-proof').length,integratedReviews:stations.filter(a=>a.workstationEvidence==='integrated-workstation-review').length};
+ }
+ // Local, read-only evidence search. No mutation of records or inference of task state.
+ function evidencePage(records,query='',kind='all',page=0,limit=25){
+  const terms=String(query).trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0,20);
+  const rows=(records||[]).filter(r=>{
+   if(kind!=='all'&&r.kind!==kind)return false;
+   const hay=[r.key,r.title,r.state,r.body,r.url,r.report?.department,r.report?.assignment].map(x=>String(x??'')).join('\n').toLowerCase();
+   return terms.every(t=>hay.includes(t));
+  }).slice().sort((a,b)=>String(b.updated??'').localeCompare(String(a.updated??''))||String(a.key).localeCompare(String(b.key)));
+  const size=Math.max(1,Math.min(100,Math.floor(Number(limit)||25))),pages=Math.max(1,Math.ceil(rows.length/size)),index=Math.max(0,Math.min(pages-1,Math.floor(Number(page)||0)));
+  return {rows:rows.slice(index*size,(index+1)*size),total:rows.length,page:index,pages,start:rows.length?index*size+1:0,end:Math.min(rows.length,(index+1)*size)};
+ }
+ // Exact cached evidence only. No fuzzy match, cross-project lookup or network request.
+ function exactEvidence(project,url){
+  if(!project||typeof project.repo!=='string'||typeof url!=='string')return [];
+  try{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='github.com'||u.username||u.password||u.port||!u.pathname.startsWith('/'+project.repo+'/'))return [];}catch{return []}
+  return (project.records||[]).filter(r=>r.url===url);
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence};
+})(typeof window==='undefined'?globalThis:window);
