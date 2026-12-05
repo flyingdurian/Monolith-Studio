@@ -169,7 +169,7 @@ def main():
                             assert page.locator('#atelierPanel').is_hidden() and page.locator('#atelierCanvas img').count()==0 and page.locator('#atelierVariantWrap').is_hidden()
                             if page.locator('#studioOverview').is_hidden():page.locator('#overviewToggle').click()
                             page.wait_for_function("document.querySelectorAll('#studioOverview .roster-station').length===8")
-                            assert '0 isolated workstation proofs' in page.locator('#studioOverview').inner_text()
+                            assert '0 authored room workstation reviews' in page.locator('#studioOverview').inner_text();assert page.evaluate("!meta.atelier_preview && !Object.values(meta.studio_layout.workstation_evidence).includes('isolated-atelier-proof')")
                             assert 'Isolated atelier proof' not in page.locator('#studioOverview').inner_text()
                             page.locator('#overviewToggle').click()
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
