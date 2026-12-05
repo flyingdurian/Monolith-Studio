@@ -8,3 +8,11 @@ assert.equal(evidencePage(records).rows.length,25);assert.equal(evidencePage(rec
 assert.equal(evidencePage(records,'ALPHA beta').total,1);assert.equal(evidencePage(records,'alpha','issue').total,0);assert.equal(evidencePage(records,'','comment').total,30);
 assert.equal(evidencePage(records,'missing').start,0);assert.equal(JSON.stringify(records),before);
 console.log('Evidence search: matching body/type, bounded pagination, stable order and no record mutation passed');
+
+const mon={repo:'flyingdurian/Monolith-Studio',roles:{director:'Director',lead:'Lead','pixel-art':'Art'},tasks:[]};
+const monScene={project:mon.repo,actors:[{id:'d',role:'director'},{id:'l',role:'lead'},{id:'kapi'}]};
+const layout={project:mon.repo,workstation_evidence:{director:'hq-desk-inspection',lead:'hq-desk-inspection','pixel-art':'isolated-atelier-proof','former-role':'isolated-atelier-proof'}};
+const evidenceRoster=build(mon,monScene,()=>null,()=> 'unknown',layout);
+assert.equal(evidenceRoster.illustrated,2);assert.equal(evidenceRoster.hqDesks,2);assert.equal(evidenceRoster.atelierProofs,1);assert.equal(evidenceRoster.stations.length,3);assert.equal(evidenceRoster.stations[2].character,'Character art pending');assert.equal(evidenceRoster.stations[2].station,'Isolated atelier proof');assert.equal(evidenceRoster.companions.length,1);
+assert.equal(build(mon,monScene,()=>null,()=> 'unknown',{...layout,project:'other/project'}).atelierProofs,0);assert.equal(build(mon,monScene,()=>null,()=> 'unknown').hqDesks,0);
+console.log('Independent character, desk inspection, isolated proof counts; scoped evidence and no extra role passed');

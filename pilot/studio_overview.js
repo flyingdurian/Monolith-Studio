@@ -1,9 +1,10 @@
 /* Recorded roster only: no phantom desks, no inferred agent activity. */
 (function(root){
- function build(project,scene,taskFor,stateFor){
+ function build(project,scene,taskFor,stateFor,layout){
   const roles=Object.entries(project.roles||{}),actors=(scene?.actors||[]),byRole=new Map(actors.filter(a=>a.role).map(a=>[a.role,a]));
-  const stations=roles.map(([role,name])=>{const task=taskFor(project,role),actor=byRole.get(role);return {role,name,actor:actor?.id||null,station:actor?'illustrated character':'workstation art pending',task:task?.id||null,title:task?.title||null,state:task?.stale?'stale':task?.observed_blocker?'blocked':task?.observed_delivery?'review':stateFor(task),stale:!!task?.stale}});
-  return {stations,companions:actors.filter(a=>!a.role).map(a=>({id:a.id,name:a.name||a.id})),floorCapacity:12,floors:Array.from({length:Math.ceil(stations.length/12)},(_,i)=>stations.slice(i*12,i*12+12).map(a=>a.role)),illustrated:stations.filter(a=>a.actor).length};
+  const evidence=layout&&layout.project===project.repo?layout.workstation_evidence||{}:{};
+  const stations=roles.map(([role,name])=>{const task=taskFor(project,role),actor=byRole.get(role);return {role,name,actor:actor?.id||null,character:actor?'Illustrated character':'Character art pending',station:({'hq-desk-inspection':'HQ desk inspection','isolated-atelier-proof':'Isolated atelier proof'})[evidence[role]]||'Workstation evidence pending',workstationEvidence:['hq-desk-inspection','isolated-atelier-proof'].includes(evidence[role])?evidence[role]:null,task:task?.id||null,title:task?.title||null,state:task?.stale?'stale':task?.observed_blocker?'blocked':task?.observed_delivery?'review':stateFor(task),stale:!!task?.stale}});
+  return {stations,companions:actors.filter(a=>!a.role).map(a=>({id:a.id,name:a.name||a.id})),floorCapacity:12,floors:Array.from({length:Math.ceil(stations.length/12)},(_,i)=>stations.slice(i*12,i*12+12).map(a=>a.role)),illustrated:stations.filter(a=>a.actor).length,hqDesks:stations.filter(a=>a.workstationEvidence==='hq-desk-inspection').length,atelierProofs:stations.filter(a=>a.workstationEvidence==='isolated-atelier-proof').length};
  }
  // Local, read-only evidence search. No mutation of records or inference of task state.
  function evidencePage(records,query='',kind='all',page=0,limit=25){

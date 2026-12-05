@@ -1,5 +1,5 @@
 """Verify an extracted private review package, then start the local offline app."""
-import argparse, hashlib, json, subprocess, sys
+import argparse, hashlib, json, re, subprocess, sys
 from pathlib import Path,PurePosixPath
 
 ROOT=Path(__file__).resolve().parent
@@ -16,6 +16,17 @@ def verify(root):
         if not p.resolve().is_relative_to(root) or p.is_symlink() or not p.is_file():raise ValueError('Missing or unsafe file: '+name)
         b=p.read_bytes()
         if len(b)!=row['bytes'] or hashlib.sha256(b).hexdigest()!=row['sha256']:raise ValueError('File integrity mismatch: '+name)
+    # New releases bind their declared source ledger to the verified scene evidence.
+    # This is a consistency check, not a digital signature; compare the published ZIP SHA separately.
+    if 'source_archives' in m:
+        ledger=m['source_archives']
+        if not isinstance(ledger,dict) or not ledger or not all(isinstance(k,str) and isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v) for k,v in ledger.items()) or 'headquarters/review-evidence.json' not in files:
+            raise ValueError('Invalid source archive ledger')
+        evidence=json.loads((root/'headquarters/review-evidence.json').read_text(encoding='utf-8'))
+        expected=dict(evidence['source_archives'])
+        if m.get('atelier_preview') is True:
+            expected['mon-art-003-b07-r6']='6972977fb9607d2e9aa7c4b0cf4ee1434fc1d70b5308adfddd30194ec5855bbf'
+        if ledger!=expected:raise ValueError('Source archive ledger mismatch')
     # Prevent unlisted executable/module or scene files from silently joining runtime.
     for base in ('pilot','headquarters','atelier'):
         for p in (root/base).rglob('*'):

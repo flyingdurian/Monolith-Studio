@@ -18,18 +18,30 @@ def roster(project):
     need(isinstance(roles,dict) and all(isinstance(k,str) and ID.fullmatch(k) and isinstance(v,str) and v.strip() for k,v in roles.items()),'valid configured role map required')
     return list(roles)
 
-def requirements(project,scene=None):
+def requirements(project,scene=None,atelier=None):
     """Read-only project-scoped brief. Illustrated actor != verified workstation."""
     ids=roster(project)
     if scene is not None:need(scene.get('project')==project['repo'],'cross-project scene')
     actors=(scene or {}).get('actors',[])
     illustrated={a['role'] for a in actors if a.get('role') in ids}
+    # Only explicitly validated inspection points count as workstation evidence.
+    # Actor presence does not establish a workstation, nor does a static proof establish clearance.
+    evidence={}
+    if scene and scene.get('review_mode')=='static-internal':
+        for key,role in (('approval_prop','director'),('lead_prop','lead')):
+            prop=scene.get(key)
+            if role in ids and isinstance(prop,dict) and prop.get('hotspot',{}).get('role')==role:
+                evidence[role]='hq-desk-inspection'
+    if atelier is not None:
+        need(atelier.get('project')==project['repo'],'cross-project atelier')
+        need(atelier.get('id')=='art-f-b07-r6-atelier' and atelier.get('role')=='pixel-art' and atelier.get('creative_status')=='review-only' and atelier.get('production_navigation') is False,'invalid atelier evidence')
+        if 'pixel-art' in ids:evidence['pixel-art']='isolated-atelier-proof'
     groups=[]
     for start in range(0,len(ids),FLOOR_CAPACITY):
         group=ids[start:start+FLOOR_CAPACITY]
         clusters=[group[i:i+4] for i in range(0,len(group),4)]
         groups.append(dict(id='group-'+str(len(groups)+1),roles=group,workstation_count=len(group),suggested_clusters=clusters,shared_area_required=True))
-    return dict(project=project['repo'],reference_human_height=REFERENCE_HEIGHT,configured_workstations=len(ids),illustrated_roles=[r for r in ids if r in illustrated],unillustrated_roles=[r for r in ids if r not in illustrated],groups=groups,companions=[a['id'] for a in actors if not a.get('role')],physical_layout_verified=False,production_navigation=False,notice='Exact roster brief only; suggested groups are not authored rooms or verified desks.')
+    return dict(project=project['repo'],reference_human_height=REFERENCE_HEIGHT,configured_workstations=len(ids),illustrated_roles=[r for r in ids if r in illustrated],unillustrated_roles=[r for r in ids if r not in illustrated],workstation_evidence={r:evidence[r] for r in ids if r in evidence},groups=groups,companions=[a['id'] for a in actors if not a.get('role')],physical_layout_verified=False,production_navigation=False,notice='Exact roster allocation; desk inspection and isolated proof are not a verified physical layout or accepted artwork.')
 
 def rect_in(r,w,h):
     return isinstance(r,list) and len(r)==4 and all(type(x)==int for x in r) and r[0]>=0 and r[1]>=0 and r[2]>0 and r[3]>0 and r[0]+r[2]<=w and r[1]+r[3]<=h

@@ -34,6 +34,8 @@ class AtelierPreviewTest(unittest.TestCase):
         v=json.loads(body);before=v['project']['tasks'];a=v['atelier_preview']
         self.assertEqual(a['role'],ROLE);self.assertEqual(a['layers'],list(LAYERS));self.assertFalse(a['production_navigation']);self.assertEqual(a['creative_status'],'review-only');self.assertFalse(v['studio_layout']['physical_layout_verified'])
         self.assertEqual(len(v['project']['roles']),3)
+        self.assertEqual(v['studio_layout']['workstation_evidence'],{'pixel-art':'isolated-atelier-proof'});self.assertNotIn(ROLE,v['studio_layout']['illustrated_roles'])
+        self.assertEqual(json.loads(self.req('/api/view',PILOT)[1])['studio_layout']['workstation_evidence'],{})
         self.assertIsNone(json.loads(self.req('/api/view',PILOT)[1])['atelier_preview'])
         for k in LAYERS:
             self.assertEqual(self.req('/atelier-assets/'+k),(200,self.preview.files[k]))

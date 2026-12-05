@@ -10,6 +10,33 @@ class ReviewBundleTests(unittest.TestCase):
             m=dict(version='1.0',creative_status='review-only',offline=True,production_navigation=False,files=files);(root/'bundle.json').write_text(json.dumps(m));self.assertEqual(verify(root),m)
             (root/'pilot/extra.py').write_text('unlisted');self.assertRaises(ValueError,verify,root);(root/'pilot/extra.py').unlink()
             (root/'pilot/launch.py').write_text('tampered');self.assertRaises(ValueError,verify,root)
+    def test_zip_reproducible_across_file_metadata(self):
+        from review_bundle import write_deterministic_zip
+        from zipfile import ZipFile
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            parent=Path(tmp);root=parent/'review';root.mkdir();(root/'b').write_bytes(b'fixed'*100);(root/'a').write_bytes(b'first');a=parent/'a.zip';b=parent/'b.zip'
+            write_deterministic_zip(root,a)
+            os.utime(root/'b',(1700000000,1700000000));(root/'a').chmod(0o700)
+            write_deterministic_zip(root,b);self.assertEqual(a.read_bytes(),b.read_bytes())
+            with ZipFile(a) as z:
+                self.assertEqual(z.namelist(),['review/a','review/b']);self.assertIsNone(z.testzip());self.assertTrue(all(i.date_time==(1980,1,1,0,0,0) and i.external_attr>>16==0o100644 for i in z.infolist()))
+    def test_source_ledger_consistency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);files={};source={'source-r1':'a'*64}
+            for name,b in [('pilot/launch.py',b'test'),('headquarters/scene.json',b'test'),('run_review.py',b'test'),('headquarters/review-evidence.json',json.dumps({'source_archives':source}).encode())]:
+                p=root/name;p.parent.mkdir(exist_ok=True);p.write_bytes(b);files[name]={'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+            m=dict(version='1.0',creative_status='review-only',offline=True,production_navigation=False,files=files,source_archives=source)
+            (root/'bundle.json').write_text(json.dumps(m));self.assertEqual(verify(root),m)
+            m['source_archives']={'source-r1':'b'*64};(root/'bundle.json').write_text(json.dumps(m));self.assertRaisesRegex(ValueError,'ledger mismatch',verify,root)
+    def test_archive_rebuild_pin_set_and_temporary_registry(self):
+        from review_bundle import build_from_archives, SOURCES, APPROVAL_SOURCE, LEAD_SOURCE, ART_E_SOURCE, MASTER_SOURCE, ART_F_SHA
+        from unittest.mock import patch
+        with patch('review_bundle.Registry') as registry,patch('review_bundle.build',return_value={'ok':True}) as build:
+            self.assertEqual(build_from_archives('/originals','out.zip','a'*40,True,Path('/originals/r6.zip')),{'ok':True})
+            calls=registry.return_value.receive.call_args_list
+            self.assertEqual([(c.args[0].name,c.args[1]) for c in calls],[(k+'.zip',v) for k,v in {**SOURCES,**APPROVAL_SOURCE,**LEAD_SOURCE,**ART_E_SOURCE,**MASTER_SOURCE}.items()]+[('r6.zip',ART_F_SHA)])
+            self.assertFalse(Path(build.call_args.args[0]).exists())
     def test_path_escape_and_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);m=dict(version='1.0',creative_status='review-only',offline=True,production_navigation=False,files={'../escape':{},'pilot/launch.py':{},'headquarters/scene.json':{},'run_review.py':{}});(root/'bundle.json').write_text(json.dumps(m));self.assertRaises(ValueError,verify,root)

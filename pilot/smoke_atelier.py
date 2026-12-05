@@ -37,6 +37,13 @@ def main():
                             page.goto(url('/'),wait_until='domcontentloaded')
                             page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#atelierPanel').is_hidden()
+                            page.locator('#overviewToggle').click()
+                            overview=page.locator('#studioOverview');overview.wait_for(state='visible')
+                            assert overview.locator('.roster-station').count()==3
+                            card=overview.locator('[data-role="pixel-art"]')
+                            assert 'Character art pending' in card.inner_text() and 'Isolated atelier proof' in card.inner_text()
+                            assert '1 isolated workstation proof' in overview.inner_text() and 'physical layout unverified' in overview.inner_text()
+                            page.locator('#overviewToggle').click()
                             before=page.request.get(url('/api/view')).json()['project']
                             page.locator('#atelierToggle').click()
                             page.wait_for_function('!document.getElementById("atelierInspect").disabled')
@@ -57,6 +64,11 @@ def main():
                             page.locator('#project').select_option(PILOT)
                             page.wait_for_function('document.getElementById("atelierToggle").hidden && p.repo===desiredRepo && p.repo!=="flyingdurian/Monolith-Studio"')
                             assert page.locator('#atelierPanel').is_hidden() and page.locator('#atelierCanvas img').count()==0
+                            if page.locator('#studioOverview').is_hidden():page.locator('#overviewToggle').click()
+                            page.wait_for_function("document.querySelectorAll('#studioOverview .roster-station').length===8")
+                            assert '0 isolated workstation proofs' in page.locator('#studioOverview').inner_text()
+                            assert 'Isolated atelier proof' not in page.locator('#studioOverview').inner_text()
+                            page.locator('#overviewToggle').click()
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#atelierPanel').is_hidden()
                             page.set_viewport_size({'width':390,'height':844});page.locator('#atelierToggle').click()

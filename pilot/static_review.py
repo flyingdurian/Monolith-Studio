@@ -149,10 +149,10 @@ def compose(registry,out,scale=1.0,sources=None,include_grounding=True,include_a
         if ambient:
             copy_asset(ambient['asset'],art_e_root,ambient['asset']['id']);m['ambient_layers']=ambient['ambient_layers'];m['id']='hq-slice-003-r5-static-'+str(round(scale*100))+('-grounded' if grounding else '')+('-approval' if approval else '')+('-lead' if lead else '')+('-proportions' if proportions_review else '')+'-rain'
         if master_scale_diagnostic:m['id']=m['id'].replace('-proportions','')+'-masters';m['character_review']='master-scale-diagnostic'
-        (root/'scene.json').write_text(json.dumps(m,indent=2),encoding='utf-8')
+        (root/'scene.json').write_text(json.dumps(m,indent=2),encoding='utf-8',newline='\n')
         pack=ScenePack(root);check_runtime_pack(pack)
         evidence={'project':PROJECT,'assignment':'MON-ART-003','source_archives':sources,'scene_sha256':digest((root/'scene.json').read_bytes()),'texture_hashes':{k:digest(v) for k,v in pack.files.items()},'scale_multiplier':scale,'proportions_review':proportions_review,'ambient_review':bool(ambient),'master_scale_diagnostic':master_scale_diagnostic,'character_source':'original B03 master-derived static diagnostic; no independent redraw' if master_scale_diagnostic else 'B04 static miniatures','actor_scales':{a['id']:a['scale'] for a in actors},'actor_positions':{a['id']:a['position'] for a in actors},'creative_status':'review-only','motion':'stationary actors; independent authored rain only' if ambient else 'none; one-frame static display','placements':'provisional engineering positions; no navigation; optional explicit approval prop hotspot','approval_prop':'recorded state binding; inspection only' if approval else 'none','lead_prop':'verified receipt binding; inspection only' if lead else 'none','grounding':('actor-owned scaled contact masks; diagnostic only' if proportions_review else 'fixed 100% B07-r1 contact masks') if grounding else 'none','source_ledger':'PR #6 4526a0a82ef54d21488136ede8e8611f262b4b29'}
-        (root/'review-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8');root.rename(out)
+        (root/'review-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8',newline='\n');root.rename(out)
     return evidence
 
 def main():

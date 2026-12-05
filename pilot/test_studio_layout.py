@@ -21,6 +21,16 @@ class StudioLayoutTests(unittest.TestCase):
         p=project(3);r=requirements(p,{'project':p['repo'],'actors':[{'role':'role-0','id':'director'},{'role':'old','id':'old'},{'id':'kapi'}]})
         self.assertEqual(r['illustrated_roles'],['role-0']);self.assertEqual(r['unillustrated_roles'],['role-1','role-2']);self.assertEqual(r['companions'],['kapi']);self.assertFalse(r['physical_layout_verified'])
         with self.assertRaises(ValueError):requirements(p,{'project':'other/project','actors':[]})
+    def test_separate_character_and_workstation_evidence(self):
+        p={'repo':'flyingdurian/Monolith-Studio','roles':{'director':'Director','lead':'Lead','pixel-art':'Art'}}
+        scene={'project':p['repo'],'review_mode':'static-internal','actors':[{'id':'director','role':'director'},{'id':'lead','role':'lead'},{'id':'kapi'}],'approval_prop':{'hotspot':{'role':'director'}},'lead_prop':{'hotspot':{'role':'lead'}}}
+        atelier={'id':'art-f-b07-r6-atelier','project':p['repo'],'role':'pixel-art','creative_status':'review-only','production_navigation':False}
+        before=copy.deepcopy((p,scene,atelier));r=requirements(p,scene,atelier)
+        self.assertEqual(r['illustrated_roles'],['director','lead']);self.assertEqual(r['unillustrated_roles'],['pixel-art']);self.assertEqual(r['workstation_evidence'],{'director':'hq-desk-inspection','lead':'hq-desk-inspection','pixel-art':'isolated-atelier-proof'});self.assertEqual(r['companions'],['kapi']);self.assertFalse(r['physical_layout_verified']);self.assertFalse(r['production_navigation']);self.assertEqual((p,scene,atelier),before)
+        self.assertNotIn('pixel-art',requirements(p,scene)['workstation_evidence']);self.assertEqual(requirements(p,{'project':p['repo'],'actors':scene['actors']})['workstation_evidence'],{})
+        with self.assertRaises(ValueError):requirements(p,scene,{**atelier,'project':'other/project'})
+        with self.assertRaises(ValueError):requirements(p,scene,{**atelier,'production_navigation':True})
+        del p['roles']['pixel-art'];self.assertNotIn('pixel-art',requirements(p,scene,atelier)['workstation_evidence'])
     def test_bad_module_geometry(self):
         for change in ('scale','entry','overlap','shared','too-wide'):
             s=kit()

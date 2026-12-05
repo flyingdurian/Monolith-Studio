@@ -79,8 +79,8 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path=='/api/director-handoff':return response(handoff_view(engine,active))
             if path=='/api/view':
                 with engine.lock:
-                    p=engine.view(active);h=handoff_view(engine,active)
-                    return response(dict(offline=offline,atelier_preview=atelier.view(p) if atelier else None,studio_layout=requirements(p,offices[active].public if active in offices else None),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    p=engine.view(active);h=handoff_view(engine,active);preview=atelier.view(p) if atelier else None
+                    return response(dict(offline=offline,atelier_preview=preview,studio_layout=requirements(p,offices[active].public if active in offices else None,preview),workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
