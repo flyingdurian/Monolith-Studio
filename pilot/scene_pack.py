@@ -122,4 +122,35 @@ class ScenePack:
                 fs=l['frames'];aw,ah=a['size'];need(isinstance(fs,list) and 2<=len(fs)<=120 and all(isinstance(f,dict) and set(f)=={'rect','ms'} and rect(f['rect'],aw,ah) and f['rect'][2:]==l['rect'][2:] and type(f['ms'])==int and 50<=f['ms']<=10000 for f in fs),'ambient aligned native frames, minimum 50ms')
                 need(500<=sum(f['ms'] for f in fs)<=60000,'ambient loop duration')
             self.public['ambient_layers']=ambient
+        if 'review_pose' in m:
+            pose=m['review_pose']
+            need(m['version']=='1.1' and m.get('review_mode')=='static-internal' and not walk and not nodes and not nav.get('edges',[]) and 'review_workstations' not in m,'pose comparison requires separate stationary 1.1 scene')
+            need(isinstance(pose,dict) and set(pose)=={'actor','label','region','asset','position','anchor','z','remove_layers','layers'},'pose comparison fields')
+            target=next((a for a in actors if a.get('id',a.get('role'))==pose['actor']),None)
+            need(target is not None and isinstance(pose['label'],str) and 1<=len(pose['label'])<=80 and rect(pose['region'],w,h),'pose actor, label and local region')
+            rx,ry,rw,rh=pose['region']
+            # Protect original base, dynamic props, other actor identities and all unrelated regions.
+            def local(r):
+                x,y,ww,hh=r;return rx<=x and ry<=y and x+ww<=rx+rw and y+hh<=ry+rh
+            need(isinstance(pose['asset'],str) and pose['asset'] in lookup and pair(pose['position']) and pair(pose['anchor']) and num(pose['z']),'pose asset/anchor/position/depth')
+            aw,ah=lookup[pose['asset']]['size'];ax,ay=pose['anchor'];px,py=pose['position']
+            need(all(type(n)==int for n in (ax,ay,px,py)) and 0<=ax<=aw and 0<=ay<=ah and local([px-ax,py-ay,aw,ah]),'native pose anchor/placement within local region')
+            used={lookup[l['asset']]['sha256'] for l in layers}
+            used.update(lookup[c['asset']]['sha256'] for a in actors for c in a['clips'].values())
+            used.update(lookup[v]['sha256'] for a in actors for v in a.get('portraits',{}).values())
+            used.update(lookup[a['contact_shadow']['asset']]['sha256'] for a in actors if 'contact_shadow' in a)
+            used.update(prop_hashes)
+            used.update(lookup[l['asset']]['sha256'] for l in m.get('ambient_layers',[]))
+            need(lookup[pose['asset']]['sha256'] not in used,'pose must be separately authored, not original texture bytes');used.add(lookup[pose['asset']]['sha256'])
+            remove=pose['remove_layers'];new=pose['layers']
+            need(isinstance(remove,list) and len(remove)<=8 and all(isinstance(x,str) for x in remove) and len(set(remove))==len(remove),'local furniture removal list')
+            for ident in remove:
+                found=[l for l in layers if l['asset']==ident]
+                need(len(found)==1 and found[0]['z']>min(l['z'] for l in layers) and local(found[0]['rect']),'only unique local non-base furniture may be replaced')
+            need(isinstance(new,list) and len(new)<=12,'local pose layers count')
+            for l in new:
+                need(isinstance(l,dict) and set(l)=={'asset','rect','z'} and isinstance(l['asset'],str) and l['asset'] in lookup and rect(l['rect'],w,h) and local(l['rect']) and num(l['z']),'local pose layer fields/placement')
+                a=lookup[l['asset']];need(a['size']==l['rect'][2:] and a['sha256'] not in used,'native independent pose layer');used.add(a['sha256'])
+            need(not remove or bool(new),'removed furniture needs authored replacement layers')
+            self.public['review_pose']=pose
         self.project=m['project']

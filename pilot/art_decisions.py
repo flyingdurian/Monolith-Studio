@@ -17,6 +17,8 @@ HELD_TEXTURES={
  'c9d18679603bdf20e5112a5fa97b636cba1f42dc906ad54db3f683a6cb695140',
  'ce9f071a5f4497161f13633993adeb49370f2c1edb7902c3b276fba1ef683986',
 }
+REJECTED_ENVIRONMENT_TEXTURES={'7cd35ffec30b93719a0eb53329050107163eeb53f09a942347119eec7a4eab6e'}
+REJECTED_ENVIRONMENT_EVIDENCE='https://github.com/'+PROJECT+'/pull/6#issuecomment-7438813220'
 PRODUCTION_ACTORS={'creative-director','lead-developer','kapi'}
 def motion_hold(actors,navigation_nodes=0):
     """Known production identities stay static until explicit authorization."""
@@ -38,6 +40,8 @@ REJECTED_TEXTURES={
 def check_runtime_pack(pack):
     if pack is None:return
     if pack.project!=PROJECT:return
+    if any(hashlib.sha256(v).hexdigest() in REJECTED_ENVIRONMENT_TEXTURES for v in pack.files.values()):
+        raise ValueError('Director hard rejected ART-H environment. Restore original B02-r2. '+REJECTED_ENVIRONMENT_EVIDENCE)
     if pack.public['id'] in {d['scene'] for d in DECISIONS.values()} or any(hashlib.sha256(v).hexdigest() in REJECTED_TEXTURES for v in pack.files.values()):
         raise ValueError('Director rejected B05-r1/r2 animation. This pack is historical only; select environment-only B01/B02 or a replacement pack. '+EVIDENCE)
 

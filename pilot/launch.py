@@ -31,6 +31,8 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for repo,pack in offices.items():
         check_runtime_pack(pack)
+        if 'review_pose' in pack.public and (not offline or release_identity is not None or atelier is not None or repo!=pack.project):
+            raise ValueError('Authored pose comparison requires explicit standalone offline diagnostic')
         if 'review_workstations' in pack.public:
             if not offline or release_identity is not None or atelier is not None or repo!=pack.project:
                 raise ValueError('Integrated workstation layout is a separate explicit offline diagnostic only')
@@ -134,13 +136,13 @@ def run_server(args,srv):
     explicit=[]
     for root in args.scene_pack:
         pack=ScenePack(root);check_runtime_pack(pack)
-        if 'review_workstations' in pack.public and (not args.offline or release is not None or args.registered_review or atelier is not None):
+        if ('review_workstations' in pack.public or 'review_pose' in pack.public) and (not args.offline or release is not None or args.registered_review or atelier is not None):
             raise ValueError('Integrated workstation layout requires explicit standalone offline diagnostic')
         explicit.append(pack)
     data=args.data_dir;data.mkdir(parents=True,exist_ok=True);engine=CoordinationStudio(data/'studio.sqlite');seed=json.loads((ROOT/'seed.json').read_text())
     if not any(x['repo']==seed['repo'] for x in engine.list()):upgrade(engine,seed)
     apply_m12(engine);seed_monolith(engine);apply_reset(engine);apply_direction_c(engine);poller=Poller(engine,github);registry=Registry(args.art_store or data/'art-intake');packs=registry.resolve() if args.registered_review else {}
-    if any('review_workstations' in pack.public for pack in packs.values()):raise ValueError('Integrated workstation layout cannot auto-select from registry')
+    if any('review_workstations' in pack.public or 'review_pose' in pack.public for pack in packs.values()):raise ValueError('Standalone layout or pose diagnostic cannot auto-select from registry')
     for pack in explicit:
         if pack.project in packs:raise ValueError('Only one active scene pack per project')
         packs[pack.project]=pack
