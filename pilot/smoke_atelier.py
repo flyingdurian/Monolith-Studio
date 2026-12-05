@@ -45,11 +45,17 @@ def main():
                             for key,data in preview.files.items():
                                 r=page.request.get(url('/atelier-assets/'+key));assert r.ok and hashlib.sha256(r.body()).digest()==hashlib.sha256(data).digest()
                                 assert page.request.get(url('/atelier-assets/'+key,PILOT)).status==404
-                            page.locator('#atelierStation').focus();page.keyboard.press('Enter')
-                            assert page.locator('#roleTitle').inner_text()=='Pixel Art Director'
-                            assert page.locator('#roleTitle').evaluate('(e)=>document.activeElement===e')
+                            page.locator('#atelierStation').focus()
+                            assert page.locator('#atelierStation').evaluate('(e)=>document.activeElement===e'), 'Native workstation button was not focusable'
+                            page.locator('#atelierStation').press('Enter')
+                            try:
+                                page.wait_for_function("document.getElementById('roleTitle').textContent==='Pixel Art Director' && !document.getElementById('desk').hidden",timeout=5000)
+                                assert page.locator('#roleTitle').evaluate('(e)=>document.activeElement===e')
+                            except Exception:
+                                print('Atelier keyboard diagnostic:',page.evaluate("()=>({roleTitle:document.getElementById('roleTitle').textContent,active:document.activeElement?.id,deskHidden:document.getElementById('desk').hidden,stationDisabled:document.getElementById('atelierStation').disabled,preview:meta?.atelier_preview?.role,role,desiredRepo,atelierKey,atelierReady,project:p?.repo})"),'page errors:',errors,flush=True)
+                                raise
                             page.locator('#project').select_option(PILOT)
-                            page.wait_for_function('document.getElementById("atelierToggle").hidden')
+                            page.wait_for_function('document.getElementById("atelierToggle").hidden && p.repo===desiredRepo && p.repo!=="flyingdurian/Monolith-Studio"')
                             assert page.locator('#atelierPanel').is_hidden() and page.locator('#atelierCanvas img').count()==0
                             page.locator('#project').select_option(PROJECT);page.locator('#atelierToggle').wait_for(state='visible')
                             assert page.locator('#atelierPanel').is_hidden()
@@ -57,7 +63,7 @@ def main():
                             page.wait_for_function('!document.getElementById("atelierInspect").disabled')
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
                             page.locator('#atelierInspect').click()
-                            assert page.locator('#roleTitle').inner_text()=='Pixel Art Director'
+                            page.wait_for_function("document.getElementById('roleTitle').textContent==='Pixel Art Director' && !document.getElementById('desk').hidden",timeout=5000)
                             after=page.request.get(url('/api/view')).json()['project']
                             assert before['tasks']==after['tasks'] and before['roles']==after['roles'] and len(after['roles'])==3
                             assert not errors,errors
