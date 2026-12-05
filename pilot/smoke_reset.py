@@ -7,7 +7,7 @@ from playwright.async_api import async_playwright
 BASE='http://127.0.0.1:19001';PILOT='flyingdurian/stickman-vancouver';MON='flyingdurian/Monolith-Studio'
 async def main():
  async with async_playwright() as p:
-  b=await p.chromium.launch(headless=True);page=await b.new_page(viewport={'width':1600,'height':1000});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR:',str(e),flush=True)))
+  b=await p.chromium.launch(headless=True);ctx=await b.new_context(viewport={'width':1600,'height':1000});page=await ctx.new_page();errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR:',str(e),flush=True)))
   await page.goto(BASE,wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.locator('#project').select_option(PILOT);await page.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");await page.get_by_role('button',name='Open task desk',exact=True).click()
   def scoped(path,repo):return BASE+path+'?'+urlencode({'project':repo})
   async def view():return await (await page.request.get(scoped('/api/view',await page.locator('#project').input_value()))).json()
@@ -23,7 +23,7 @@ async def main():
    await asyncio.sleep(1)
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
-  peer=await page.context.new_page();await peer.goto(scoped('/',PILOT),wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
+  peer=await ctx.new_page();peer.on('pageerror',lambda e:(errors.append(str(e)),print('PEER PAGE ERROR:',str(e),flush=True)));await peer.goto(scoped('/',PILOT),wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
   assert await peer.locator('#project').input_value()==PILOT
   await peer.evaluate('load()');assert await peer.locator('#project').input_value()==PILOT;assert (await view())['project']['repo']==MON
