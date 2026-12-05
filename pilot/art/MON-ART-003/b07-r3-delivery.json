@@ -1,0 +1,81 @@
+{
+  "id": "mon-art-003-b07-r3",
+  "work_package": "ART-B",
+  "stage": "interactions",
+  "bytes": 10581303,
+  "sha256": "526cb89d9bb66015b5af31978eeeb3c248e9371dd789fb66c99df9a7af12e2e7",
+  "files": 27,
+  "library_folder": "/Monolith Studio Art Deliveries/",
+  "library_roundtrip": "byte-identical verified",
+  "creative_status": "review-only",
+  "lead_receipt": "pending",
+  "scene_size": [
+    1672,
+    941
+  ],
+  "placement": {
+    "rect": [
+      310,
+      306,
+      90,
+      76
+    ],
+    "z": 497,
+    "anchor": [
+      0,
+      0
+    ]
+  },
+  "hotspot": {
+    "role": "director",
+    "rect": [
+      316,
+      314,
+      82,
+      66
+    ]
+  },
+  "actor_reference": "creative-director",
+  "assets": [
+    {
+      "id": "approval-desk-normal",
+      "path": "exports/approval-desk-normal.png",
+      "sha256": "183304ef791be752c2bb8ff0bfc7c668588fb521ead542610cc558d16e524d9d",
+      "size": [
+        90,
+        76
+      ],
+      "filter": "linear"
+    },
+    {
+      "id": "approval-desk-pending",
+      "path": "exports/approval-desk-pending.png",
+      "sha256": "94847f230fd8cf4068eeffbc469c6a509ecaf9c609f07010d2554ca48a150976",
+      "size": [
+        90,
+        76
+      ],
+      "filter": "linear"
+    },
+    {
+      "id": "approval-document-normal",
+      "path": "exports/approval-document-normal.png",
+      "sha256": "6db8b1867bfbbd4aa8c84c3de0ef11e21d3cb73156fbb96b8dd03ea448d043a6",
+      "size": [
+        90,
+        76
+      ],
+      "filter": "linear"
+    },
+    {
+      "id": "approval-document-pending",
+      "path": "exports/approval-document-pending.png",
+      "sha256": "1e2a5e65cad7ea2fbfa654c65c4000509ac6c24db2b586ecabf5ec02028b2799",
+      "size": [
+        90,
+        76
+      ],
+      "filter": "linear"
+    }
+  ]
+}
