@@ -90,3 +90,11 @@ def apply_followup_plan(engine):
     with engine.lock:
         p=engine.get(PLAN['project'])
         if revision(NEXT_PLAN) not in p.get('director_prior_plans',{}):install_plan(engine,NEXT_PLAN)
+
+ART_D_DISPATCH='https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7432151807'
+def apply_art_d_dispatch(engine):
+    """Director confirmed dispatch in chat; canonical Lead record preserves it."""
+    with engine.lock:
+        p=engine.get(PLAN['project']);rev=revision(NEXT_PLAN)
+        if rev not in p.get('director_prior_plans',{}) and revision(current_plan(p))==rev:
+            record_sent(engine,PLAN['project'],rev,'ART-D',ART_D_DISPATCH)

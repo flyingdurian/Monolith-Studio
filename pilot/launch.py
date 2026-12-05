@@ -12,7 +12,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan,apply_art_d_dispatch
 from workflow_briefing import briefing
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
@@ -62,7 +62,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
             if path=='/api/view':
                 with engine.lock:
                     p=engine.view(active);h=handoff_view(engine,active)
-                    return response(dict(workflow_briefing=briefing(p,h),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    return response(dict(workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,project=p,projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -84,6 +84,7 @@ def main():
     apply_reported_dispatch(engine)
     apply_capability_result(engine)
     apply_followup_plan(engine)
+    apply_art_d_dispatch(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

@@ -5,6 +5,7 @@ Dependencies: ${t.deps.join(', ')||'None recorded; confirm with lead'}\nReturn e
  const root=$('workflowBriefing'),w=meta.workflow_briefing;root.hidden=!w;root.replaceChildren();if(!w)return;
  root.append(el('h3','Development briefing'),el('p',w.note));
  for(const lane of w.lanes){let a=el('article','');a.append(el('b',lane.id+' · '+lane.owner),el('p',lane.status.replaceAll('-',' ')),el('small',lane.next_action),el('p',''),link('Recorded evidence',lane.evidence));root.append(a)}
+ let q=w.lead_review;if(q){let c=el('article','');c.append(el('b','Lead workstation · '+q.visual_state),el('p',q.notice));for(const x of q.items){c.append(el('p',x.action+' · '+x.status));if(x.receipt)c.append(el('small',x.receipt.batch_id+' · '+x.receipt.verified_files+' verified files · SHA256 '+x.receipt.archive_sha256),link('Receipt evidence',x.receipt.report_url));}root.append(c)}
  let desk=w.approval_desk,a=el('article','');a.append(el('b','Approval desk · '+desk.visual_state),el('p',desk.notice));
  for(const req of desk.recorded_requests){a.append(el('p',req.task+' · '+req.title),link('Recorded request',req.evidence[0]))}
  for(const req of desk.held_requests)a.append(el('p','Held: '+req.task+' — reconcile evidence first'));

@@ -22,16 +22,16 @@ async def main():
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
-  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-03' and not h['all_sent']
+  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-03' and h['all_sent']
+  assert h['parallel'][0]['manual_record']['evidence'].endswith('7432151807')
   assert await page.locator('#workflowBriefing').get_by_text('CAP-A · trial-closed-blocked',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('ART-B · delivered-technically-integrated',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
-  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==1
-  page.once('dialog',lambda d:d.accept())
-  await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').click()
-  await page.locator('#directorRouting').get_by_text('Current prompts reported sent. Do not send them again.').wait_for()
+  assert await page.locator('#workflowBriefing').get_by_text('Lead workstation · normal',exact=True).is_visible()
+  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
   assert (await view())['director_handoff']['awaiting_results']==['ART-D']
-  print('Browser fixture: historical results preserved, new revision manual dispatch button and no resend passed',flush=True)
+  assert not (await page.request.post(BASE+'/api/lead-review',data={})).ok
+  print('Browser fixture: ART-D dispatch migrated, no resend, normal Lead workstation and no receipt mutation endpoint',flush=True)
   v=await view();r=await page.request.post(BASE+'/api/action',headers={'Origin':BASE,'X-Monolith-Token':v['token']},data={'repo':MON,'op':'dimensions','id':'MON-ART-003','dimensions':{'readiness':'await_decision'},'note':'CI-only recorded request; not creative acceptance'});assert r.ok,await r.text()
   await page.reload(wait_until='domcontentloaded');await page.locator('#project option').first.wait_for(state='attached');await page.get_by_role('button',name='Open task desk',exact=True).click()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · pending-review',exact=True).is_visible()

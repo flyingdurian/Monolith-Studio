@@ -1,5 +1,6 @@
 """Read-only evidence-aware coordination and approval-prop projection."""
 import json,re,hashlib
+from lead_review import review_queue
 PROJECT='flyingdurian/Monolith-Studio'
 BASE='https://github.com/'+PROJECT+'/issues/4#issuecomment-'
 def approval_desk(p):
@@ -43,7 +44,7 @@ def report_inbox(p,h):
         for x in items.values():out.append({**x,'conflicting_claims':len(items)>1})
     return out
 
-def briefing(p,h):
+def briefing(p,h,registry_rows=None):
     if p['repo']!=PROJECT or h is None:return None
     lanes=[]
     for a in h['parallel']:
@@ -51,7 +52,9 @@ def briefing(p,h):
         lanes.append(dict(id=a['id'],owner=a.get('owner','Pixel Art Director' if a['id']=='ART-B' else 'Character Animator capability trial'),status=result['status'] if result else 'prompt-sent-result-pending' if record else 'dispatch-needed',evidence=result['evidence'] if result else record.get('evidence',h['evidence']) if record else h['evidence'],next_action=result['detail'] if result else 'Lead reviews individual delivery or blocker' if record else 'Director manually submits existing prompt',private_execution='unknown'))
     lanes.append(dict(id='ENG-B',owner='Lead Developer',status='checkpoint-implemented',evidence=BASE+'7431541181',next_action='Continue independent engineering; reconcile exact incoming results',private_execution='not tracked'))
     inbox=report_inbox(p,h)
+    queue=review_queue(p,h,inbox,registry_rows)
     waiting=h.get('awaiting_results',[])
     next_action='Send only the remaining authorized prompts, then return to Lead immediately.' if not h['all_sent'] else 'Notify Lead on result or blocker: '+', '.join(waiting)+'. Independent engineering need not wait.' if waiting else 'All current results reconciled. Return to Lead for next independent engineering work; no resend.'
-    if inbox:next_action='Send Lead the report evidence for reconciliation; do not treat claims as verified or resend prompts.'
-    return {'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
+    if queue['verified_pending']:next_action='Lead technical review pending for '+', '.join(queue['verified_pending'])+'; no creative decision requested.'
+    elif inbox:next_action='Send Lead the report evidence for reconciliation; do not treat claims as verified or resend prompts.'
+    return {'lead_review':queue,'report_inbox':inbox,'lanes':lanes,'completed':h.get('history',[]),'director_next':next_action,'blocked':[dict(id='ART-C',reason='Organic full-body animation quality gate not met',evidence=BASE+'7431212918'),dict(id='ENG-C',reason='Eligible directional gait and verified animated clearance absent',evidence=BASE+'7430909475'),dict(id='GATE-B',reason='Integrated evidence and explicit Director authorization absent',evidence=BASE+'7430909475')],'approval_desk':approval_desk(p),'production_navigation':False,'note':'Revision-scoped Lead handoff and verified receipt records. Private execution unknown; report claims require reconciliation.'}
