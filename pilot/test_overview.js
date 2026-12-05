@@ -1,2 +1,10 @@
 const assert=require('assert'),{build}=require('./studio_overview.js');
 for(const n of [0,1,3,6,7,8,10,12,13,20]){const roles=Object.fromEntries(Array.from({length:n},(_,i)=>['r'+i,'Role '+i])),scene={actors:[{id:'person',role:'r0'},{id:'kapi',name:'Kapi'},{id:'unassigned',role:'former-role'}]},project={roles,tasks:[]};const result=build(project,scene,()=>null,()=> 'unknown');assert.equal(result.stations.length,n);assert.equal(result.illustrated,n?1:0);assert.equal(result.companions.length,1);assert.deepEqual(result.floors.flat(),Object.keys(roles));assert(result.floors.every(x=>x.length<=12));assert.equal(result.floors.length,Math.ceil(n/12));assert(!result.stations.some(x=>x.role==='former-role'))}const stale=build({roles:{r:'Role'}},null,()=>({stale:true,observed_delivery:true}),()=> 'unknown');assert.equal(stale.stations[0].state,'stale');console.log('Roster overview: exact roles for 0–20, no phantom workstations, groups capped at twelve; stale status precedence passed');
+
+const {evidencePage}=require('./studio_overview.js');
+const records=Array.from({length:61},(_,i)=>({key:'issue:'+i,kind:i%2?'comment':'issue',title:'Task '+i,body:i===5?'Special alpha beta receipt':'baseline',updated:String(i).padStart(3,'0')}));
+const before=JSON.stringify(records);
+assert.equal(evidencePage(records).rows.length,25);assert.equal(evidencePage(records).rows[0].key,'issue:60');assert.equal(evidencePage(records,'','all',2).rows.length,11);assert.equal(evidencePage(records,'','all',99).page,2);
+assert.equal(evidencePage(records,'ALPHA beta').total,1);assert.equal(evidencePage(records,'alpha','issue').total,0);assert.equal(evidencePage(records,'','comment').total,30);
+assert.equal(evidencePage(records,'missing').start,0);assert.equal(JSON.stringify(records),before);
+console.log('Evidence search: matching body/type, bounded pagination, stable order and no record mutation passed');

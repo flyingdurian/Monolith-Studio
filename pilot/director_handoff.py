@@ -128,3 +128,12 @@ def apply_layout_plan(engine):
     with engine.lock:
         p=engine.get(PLAN['project'])
         if revision(LAYOUT_PLAN) not in p.get('director_prior_plans',{}):install_plan(engine,LAYOUT_PLAN)
+
+LAYOUT_DISPATCH='https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7433343019'
+def apply_layout_dispatch(engine):
+    """Exact Director-reported submissions, not an assertion of private activity."""
+    with engine.lock:
+        p=engine.get(PLAN['project']);rev=revision(LAYOUT_PLAN)
+        if rev not in p.get('director_prior_plans',{}) and revision(current_plan(p))==rev:
+            for action in ('ART-F','QA-A'):
+                record_sent(engine,PLAN['project'],rev,action,LAYOUT_DISPATCH)

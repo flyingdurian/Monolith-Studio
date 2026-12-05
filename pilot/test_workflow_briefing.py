@@ -1,5 +1,5 @@
 import unittest,copy,json
-from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT,apply_visual_plan,VISUAL_PLAN,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,LAYOUT_PLAN
+from director_handoff import apply_art_d_dispatch,apply_art_d_result,ART_D_RESULT,apply_visual_plan,VISUAL_PLAN,apply_art_e_dispatch,apply_art_e_result,apply_layout_plan,LAYOUT_PLAN,apply_layout_dispatch
 from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
 from workflow_briefing import approval_desk,briefing,report_inbox,PROJECT
 from test_reset import Reset,PILOT
@@ -56,6 +56,13 @@ class WorkflowBriefing(unittest.TestCase):
   with self.assertRaises(ValueError):apply_layout_plan(self.e)
   p=self.e.get(PROJECT);prior=copy.deepcopy((p['tasks'],p['roles']));apply_art_e_result(self.e);apply_layout_plan(self.e);h=handoff_view(self.e,PROJECT)
   self.assertEqual(h['id'],LAYOUT_PLAN['id']);self.assertEqual([a['id'] for a in h['parallel']],['ART-F','QA-A']);self.assertFalse(h['all_sent']);self.assertEqual(h['history'][-1]['action'],'ART-E');self.assertIn('Independent redraw not achieved',h['history'][-1]['result']['detail']);self.assertEqual((self.e.get(PROJECT)['tasks'],self.e.get(PROJECT)['roles']),prior)
+ def test_layout_dispatch_migration_is_idempotent(self):
+  apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);apply_art_d_dispatch(self.e);apply_art_d_result(self.e);apply_visual_plan(self.e);apply_art_e_dispatch(self.e);apply_art_e_result(self.e);apply_layout_plan(self.e)
+  p=self.e.get(PROJECT);before=copy.deepcopy((p['tasks'],p['roles']));apply_layout_dispatch(self.e)
+  h=handoff_view(self.e,PROJECT);self.assertTrue(h['all_sent']);self.assertEqual(h['awaiting_results'],['ART-F','QA-A'])
+  self.assertTrue(all('7433343019' in a['manual_record']['evidence'] for a in h['parallel']))
+  n=self.e.view(PROJECT)['unread'];apply_layout_dispatch(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
+  p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

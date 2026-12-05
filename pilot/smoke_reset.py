@@ -22,6 +22,20 @@ async def main():
    if p0.get('sync') and all(any(r['key']=='issue:'+str(n) for r in p0['records']) for n in [60,61,62,63]):break
    await asyncio.sleep(1)
   else:raise AssertionError('Actual pilot sync incomplete: '+str({k:p0.get(k) for k in ('sync','sync_phase','sync_error','sync_attempt','sync_diagnostics')})+' issue keys='+str([x['key'] for x in p0['records'] if x['kind']=='issue']))
+  # Evidence paging and focus preservation on an actual synchronized repository.
+  await page.evaluate('load()')
+  assert await page.locator('#records article').count()<=25
+  await page.locator('#evidenceQuery').fill('issue:60');await page.locator('#evidenceKind').select_option('issue')
+  assert await page.locator('#records article').count()==1
+  assert 'issue:60' in await page.locator('#records article').inner_text()
+  await page.locator('#evidenceQuery').focus();await page.evaluate('load(true)')
+  assert await page.locator('#evidenceQuery').evaluate('(e)=>document.activeElement===e')
+  assert await page.locator('#evidenceQuery').input_value()=='issue:60'
+  await page.locator('#evidenceQuery').fill('impossible-token-monolith-test-99999')
+  assert 'No matching' in await page.locator('#evidenceCount').inner_text()
+  await page.locator('#evidenceQuery').fill('');await page.locator('#evidenceKind').select_option('all')
+  await page.locator('#evidenceNext').click();assert 'Showing 26' in await page.locator('#evidenceCount').inner_text()
+  print('Browser fixture: evidence search, bounded pages, focus-safe polling passed',flush=True)
   print('Real pilot synchronization verified:',p0['sync'],'ENGINE-011 and specialist issue records 60–63 present; diagnostics:',p0.get('sync_diagnostics'),flush=True)
   peer=await ctx.new_page();peer.on('pageerror',lambda e:(errors.append(str(e)),print('PEER PAGE ERROR:',str(e),flush=True)));await peer.goto(scoped('/',PILOT),wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')")
   await page.locator('#project').select_option(MON);await page.wait_for_function("document.getElementById('floorName').textContent==='MONOLITH STUDIO'");await page.wait_for_function('MonolithScene.ready()',timeout=15000)
@@ -33,14 +47,14 @@ async def main():
   assert (await page.request.get(scoped('/api/view',PILOT))).ok
   await peer.reload(wait_until='domcontentloaded');await peer.wait_for_function("document.getElementById('floorName').textContent.includes('STICKMAN')");assert await page.locator('#project').input_value()==MON
   print('Concurrent browser tabs: independent selection, scoped assets, reload and cross-project write rejection passed',flush=True)
-  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-05' and not h['all_sent']
-  assert [a['id'] for a in h['parallel']]==['ART-F','QA-A'] and all(a['manual_record'] is None for a in h['parallel'])
+  h=(await view())['director_handoff'];assert h['id']=='MON-ART-003-handoff-2026-12-04-05' and h['all_sent']
+  assert [a['id'] for a in h['parallel']]==['ART-F','QA-A'] and all(a['manual_record']['evidence'].endswith('7433343019') for a in h['parallel'])
   assert await page.locator('#workflowBriefing').get_by_text('CAP-A · trial-closed-blocked',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('ART-B · delivered-technically-integrated',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Approval desk · normal',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('Lead workstation · normal',exact=True).is_visible()
-  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==2
-  assert (await view())['director_handoff']['awaiting_results']==[]
+  assert await page.locator('#directorRouting').get_by_role('button',name='I already sent this prompt').count()==0
+  assert (await view())['director_handoff']['awaiting_results']==['ART-F','QA-A']
   assert await page.locator('#workflowBriefing').get_by_text('ART-D · delivered-technically-integrated',exact=True).is_visible()
   assert await page.locator('#workflowBriefing').get_by_text('ART-E · delivered-technically-integrated',exact=True).is_visible()
   await page.locator('#overviewToggle').click();assert await page.locator('#studioOverview .roster-station').count()==len((await view())['project']['roles']);assert (await view())['studio_layout']['configured_workstations']==len((await view())['project']['roles']);assert not await page.locator('#sceneStage').is_visible();await page.locator('#overviewToggle').click();await page.wait_for_function('MonolithScene.ready()');await page.get_by_role('button',name='Open task desk',exact=True).click()
