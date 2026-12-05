@@ -12,6 +12,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
+from director_handoff import handoff_view,record_sent
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -40,6 +41,9 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
                     if poller:
                         if not poller.run_once(repo,force=True):raise ValueError('GitHub rate limit cooldown; cached snapshot retained')
                     else:engine.sync(repo,fetch)
+                elif path=='/api/director-handoff':
+                    if repo!=active:raise ValueError('Select the correct project first')
+                    return response(record_sent(engine,repo,a.get('revision'),a.get('action')))
                 elif path=='/api/select':engine.get(repo);active=repo
                 else:return response({'error':'Not found'},'404 Not Found')
                 return response(engine.view(active))
@@ -53,7 +57,8 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None):
                 return response({'error':'Not found'},'404 Not Found')
             if path=='/office.js':return response((ROOT/'office.js').read_bytes(),'200 OK','application/javascript; charset=utf-8')
             if path=='/api/art-registry':return response(registry.view(active) if registry else {'project':active,'batches':[],'saved_review_selection':[],'events':[],'notice':'No local registry configured'})
-            if path=='/api/view':return response(dict(project=engine.view(active),projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+            if path=='/api/director-handoff':return response(handoff_view(engine,active))
+            if path=='/api/view':return response(dict(director_handoff=handoff_view(engine,active),project=engine.view(active),projects=engine.list(),token=nonce,office=False,scene=offices[active].public if active in offices else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
