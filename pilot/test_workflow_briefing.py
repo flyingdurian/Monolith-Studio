@@ -1,5 +1,5 @@
 import unittest,copy
-from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result
+from director_handoff import apply_reported_dispatch,handoff_view,apply_capability_result,apply_followup_plan,record_sent,record_result,revision,PLAN,NEXT_PLAN,install_plan,ART_B_RESULT
 from workflow_briefing import approval_desk,briefing,PROJECT
 from test_reset import Reset,PILOT
 class WorkflowBriefing(unittest.TestCase):
@@ -18,6 +18,16 @@ class WorkflowBriefing(unittest.TestCase):
   w=briefing(self.e.view(PROJECT),h);self.assertEqual(w['lanes'][1]['status'],'trial-closed-blocked');self.assertEqual(w['lanes'][0]['status'],'prompt-sent-result-pending')
   self.assertIn('7431519598',w['lanes'][1]['evidence']);n=self.e.view(PROJECT)['unread'];apply_capability_result(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
   p=self.e.get(PROJECT);self.assertEqual((p['tasks'],p['roles']),before)
+ def test_revision_rollover_and_immutable_result(self):
+  apply_reported_dispatch(self.e);apply_capability_result(self.e)
+  with self.assertRaises(ValueError):install_plan(self.e,NEXT_PLAN)
+  apply_followup_plan(self.e);h=handoff_view(self.e,PROJECT);self.assertEqual(h['id'],NEXT_PLAN['id']);self.assertFalse(h['all_sent']);self.assertEqual([x['action'] for x in h['history']],['ART-B','CAP-A'])
+  self.assertEqual(h['history'][0]['result']['status'],'delivered-technically-integrated')
+  with self.assertRaises(ValueError):record_sent(self.e,PROJECT,revision(),'ART-B')
+  with self.assertRaises(ValueError):record_result(self.e,PROJECT,revision(),'ART-B',{**ART_B_RESULT,'detail':'Conflicting'})
+  n=self.e.view(PROJECT)['unread'];apply_reported_dispatch(self.e);apply_capability_result(self.e);apply_followup_plan(self.e);self.assertEqual(self.e.view(PROJECT)['unread'],n)
+  h=record_sent(self.e,PROJECT,h['revision'],'ART-D');self.assertEqual(h['awaiting_results'],['ART-D']);self.assertTrue(h['all_sent'])
+  self.assertEqual(briefing(self.e.view(PROJECT),h)['lanes'][0]['status'],'prompt-sent-result-pending')
  def test_approval_projection_only(self):
   p={'tasks':[{'id':'A','title':'Test','state':'delivered','source':'director local record','refs':['https://github.com/example/repo/issues/1'],'dimensions':{'readiness':'await_decision','creative_acceptance':'pending'}}]}
   prior=copy.deepcopy(p);self.assertEqual(approval_desk(p)['visual_state'],'pending-review');self.assertEqual(p,prior)

@@ -12,7 +12,7 @@ from direction_c import apply_direction_c
 from art_receipt import record_batch01
 from art_decisions import apply_art_decisions,check_runtime_pack
 from art_registry import Registry
-from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result
+from director_handoff import handoff_view,record_sent,apply_reported_dispatch,apply_capability_result,apply_followup_plan
 from workflow_briefing import briefing
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
@@ -83,6 +83,7 @@ def main():
     apply_art_decisions(engine)
     apply_reported_dispatch(engine)
     apply_capability_result(engine)
+    apply_followup_plan(engine)
     app=create_app(engine,office=packs,poller=poller,registry=registry);poller.start()
     url=f'http://127.0.0.1:{PORT}';print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)

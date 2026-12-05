@@ -1,29 +1,35 @@
 """Explicit Director routing instructions; manual acknowledgements only, no agent dispatch."""
-import hashlib,json,copy
+import hashlib,json,copy,re
 from engine import NOW
 PLAN=json.loads("{\"project\":\"flyingdurian/Monolith-Studio\",\"id\":\"MON-ART-003-handoff-2026-12-04-02\",\"evidence\":\"https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431212918\",\"notice\":\"Lead-authored checkpoint, not live specialist status. A prompt must be submitted manually. Record only an action actually taken; no new role or approval is created.\",\"parallel\":[{\"id\":\"ART-B\",\"destination\":\"Existing Pixel Art Director conversation\",\"kind\":\"continuation\",\"prompt\":\"Continue MON-ART-003 under issue #4 and draft PR #6. ART-A organic pose study is received; quality gate not met. Do not repeat the failed gait or expand the rigid rig. For this independent ART-B package, deliver one original approval-desk document/interactive prop set for the existing headquarters: transparent aligned normal and pending-review artwork, proposed native hotspot rectangle/actor or role mapping, layer/depth and placement metadata, editable source, exact hashes and rights/provenance. Preserve existing HQ composition and character identities; do not bake characters or invent workflow events. Coordinate with Lead on #4; actual approval state remains driven by recorded workflow. Use existing free tools only. Keep all motion and creative gates closed. Do not commission or activate another agent, merge, change the game repo, or repeat completed batches. Report delivery or blocker in #4/PR #6, and tell Director to return to Lead on completion.\"},{\"id\":\"CAP-A\",\"destination\":\"New Character Animator / Technical Animation Artist trial conversation\",\"kind\":\"optional_trial_requires_director_authorization\",\"prompt\":\"You are a proposed Character Animator / Technical Animation Artist for Monolith Studio, under the Pixel Art Director for artistic authority and Lead Developer for technical coordination. This is CAP-A, a single zero-extra-cost capability trial, not a production appointment. Read https://github.com/flyingdurian/Monolith-Studio/issues/4 including Director feedback 7430909475 and failed ART-A report 7431212918. Review exact B03/B04 Kapi identity and ART-A study in /Monolith Studio Art Deliveries/. First verify actual accessible free authoring tools, editable source export, and Library/GitHub access; report what you can actually operate. If unable to control integrated full-body poses, stop and report the precise blocker. If capable, produce a small original Kapi side-walk key-pose proof (contact, passing, lift and opposite contact), with integrated shoulders/hips, fur continuity, torso weight transfer and coherent head motion. Preserve B03 identity. Provide editable full-body drawings or continuous deformable rig with corrective shapes, aligned RGBA previews at native/enlarged scale, provenance, hashes, and limitations. Do not reuse/deform neutral art, repeat detached-leg rig, create another unreviewed polished cycle, or expand directions/characters. Save private assets in canonical Library, post findings to issue #4; no art/engineering branch edits, production roster, paid services, trial subscriptions, game edits, navigation or creative acceptance. Art Director reviews identity; Lead reviews capabilities/evidence before any longer assignment. Tell Director to notify Lead when done or blocked.\"}],\"return_timing\":\"immediately_after_dispatch\",\"return_instruction\":\"Both ART-B and CAP-A prompts have been sent (or specify which could not be sent). Continue ENG-B independently now. Do not wait for specialist completion.\",\"on_completion\":\"A specialist has finished or reported a blocker: [which specialist]. Review their latest issue #4 report and continue the appropriate next actions.\",\"decision\":\"No creative approval requested. Sending CAP-A authorizes only the bounded free capability trial, not a production appointment or spending.\"}")
 
 def revision(plan=PLAN):
     return hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
+NEXT_PLAN=json.loads("{\"project\":\"flyingdurian/Monolith-Studio\",\"id\":\"MON-ART-003-handoff-2026-12-04-03\",\"evidence\":\"https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431547825\",\"notice\":\"Lead-authored handoff; only the Director can manually submit a prompt. No live agent telemetry.\",\"parallel\":[{\"id\":\"ART-D\",\"owner\":\"Pixel Art Director\",\"destination\":\"Existing Pixel Art Director conversation\",\"kind\":\"continuation\",\"prompt\":\"Continue MON-ART-003, canonical issue #4, draft art PR #6. ART-B is independently received and technically integrated; CAP-A closed blocked, no new animation attempt. ART-D is one independent static environment interaction package: design a small original engineering workstation incoming-delivery/document indicator set, visually consistent with Direction C and B07-r3, with neutral and delivery-awaiting-Lead-review variants. Choose a precise unobstructed existing desktop location in the B02-r2 headquarters, avoiding the approval desk and actor footprints. Preserve the original environment in the neutral variant (pixel-identical composite where an existing object is used). Supply transparent aligned PNG variants, editable source, native rect/depth/hotspot mapped to role lead and actor lead-developer, source hashes, provenance, dimensions and limitations; no scene.json or new runtime schema assumption. State mapping is only a proposal: Lead will bind to actual reconciled evidence; do not invent events or turn delivery into acceptance. Use existing free tools; do not alter prior deliveries, animate, fabricate roles, commission specialists, publish private art, merge or change STICKMAN. Deliver a single source-only incremental archive in /Monolith Studio Art Deliveries/ and exact ledger in PR #6; report in issue #4. Include a fenced monolith-handoff JSON report with version \\\"1.0\\\", plan \\\"MON-ART-003-handoff-2026-12-04-03\\\", action \\\"ART-D\\\", outcome \\\"delivered\\\" or \\\"blocked\\\", artifact {\\\"name\\\": filename, \\\"sha256\\\": exact lowercase checksum, \\\"bytes\\\": integer} and summary. If blocked, artifact may be null with precise reason. The report is a claim until Lead verifies it. Director: notify Lead immediately on result/blocker, no need to wait on other work.\"}],\"return_timing\":\"immediately_after_dispatch\",\"return_instruction\":\"ART-D prompt sent. Continue the next independent Lead engineering task now; do not wait for the Art Director.\",\"on_completion\":\"ART-D has delivered or reported a blocker. Review the exact issue #4 report and continue engineering.\",\"decision\":\"No new appointment or creative approval requested; existing art assignment only.\"}")
+
+def current_plan(p):return p.get('director_active_plan',PLAN)
+
 def handoff_view(engine,project):
     if project!=PLAN['project']:return None
     with engine.lock:
         p=engine.get(project)
-        out=copy.deepcopy(PLAN);out['revision']=revision()
+        out=copy.deepcopy(current_plan(p));out['revision']=revision(out)
         acknowledged=p.get('director_handoffs',{}).get(out['revision'],{})
         for action in out['parallel']:
             action['manual_record']=acknowledged.get(action['id'])
             action['reconciled_result']=p.get('director_handoff_results',{}).get(out['revision'],{}).get(action['id'])
         out['all_sent']=all(a['manual_record'] is not None for a in out['parallel'])
         out['awaiting_results']=[a['id'] for a in out['parallel'] if a['manual_record'] and not a['reconciled_result']]
+        out['history']=[dict(plan=old['id'],action=a['id'],owner=a.get('owner','Pixel Art Director' if a['id']=='ART-B' else 'Character Animator capability trial'),result=p.get('director_handoff_results',{}).get(rev,{}).get(a['id'])) for rev,old in p.get('director_prior_plans',{}).items() for a in old['parallel']]
         return out
 
 def record_sent(engine,project,rev,action_id,evidence=None):
-    if project!=PLAN['project'] or rev!=revision():raise ValueError('Wrong project or stale handoff revision; refresh and verify')
-    if action_id not in {a['id'] for a in PLAN['parallel']}:raise ValueError('Unknown handoff action')
+    if project!=PLAN['project']:raise ValueError('Wrong project')
     with engine.lock,engine.db:
-        p=engine.get(project)
+        p=engine.get(project);plan=current_plan(p)
+        if rev!=revision(plan):raise ValueError('Stale handoff revision; refresh and verify')
+        if action_id not in {a['id'] for a in plan['parallel']}:raise ValueError('Unknown handoff action')
         ack=p.setdefault('director_handoffs',{}).setdefault(rev,{})
         if action_id not in ack:
             ack[action_id]={'state':'director-reported-prompt-sent','at':NOW()}
@@ -34,7 +40,10 @@ def record_sent(engine,project,rev,action_id,evidence=None):
 DISPATCH_EVIDENCE='https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431504346'
 def apply_reported_dispatch(engine):
     """Curated Director confirmation of these exact two prompts, not live execution."""
-    for action in ('ART-B','CAP-A'):record_sent(engine,PLAN['project'],revision(),action,DISPATCH_EVIDENCE)
+    with engine.lock:
+        p=engine.get(PLAN['project'])
+        for action in ('ART-B','CAP-A'):
+            if action not in p.get('director_handoffs',{}).get(revision(),{}):record_sent(engine,PLAN['project'],revision(),action,DISPATCH_EVIDENCE)
 
 CAP_A_RESULT={'status':'trial-closed-blocked','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431519598','report_sha256':'23b9d436c2edf6a118e325ab45683e8dfe74c130920f600ef17cbc2169ac9c6b','report_bytes':4144,'detail':'Capability report independently hash-verified; no controlled organic character-authoring capability demonstrated, no character assets or production appointment. No repeat trial without different capability.'}
 def apply_capability_result(engine):
@@ -43,3 +52,39 @@ def apply_capability_result(engine):
         if 'CAP-A' not in results:
             results['CAP-A']=copy.deepcopy(CAP_A_RESULT)
             engine.save(p);engine.event(PLAN['project'],'capability trial','CAP-A closed blocked at authoring gate; report independently verified. No production appointment. '+CAP_A_RESULT['evidence'])
+
+ART_B_RESULT={'status':'delivered-technically-integrated','evidence':'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-7431547825','artifact_name':'mon-art-003-b07-r3.zip','report_sha256':'526cb89d9bb66015b5af31978eeeb3c248e9371dd789fb66c99df9a7af12e2e7','report_bytes':10581303,'detail':'27 declared members independently verified; exact original prop textures integrated in static internal review. No production acceptance.'}
+
+def record_result(engine,project,rev,action,result):
+    """Lead-only trusted receipt entry, not exposed as HTTP mutation.
+    Caller independently verifies artifact and technical outcome; this function validates
+    metadata and dispatch association, not private file bytes or artistic quality."""
+    if project!=PLAN['project']:raise ValueError('Wrong project')
+    if not isinstance(result,dict) or result.get('status') not in ('delivered-technically-integrated','delivered-verified','trial-closed-blocked','blocked') or not re.fullmatch(r'https://github\.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-[0-9]+',str(result.get('evidence',''))) or not re.fullmatch(r'[0-9a-f]{64}',str(result.get('report_sha256',''))) or type(result.get('report_bytes')) is not int or result['report_bytes']<=0 or not isinstance(result.get('detail'),str) or not result['detail'].strip():raise ValueError('Invalid exact Lead receipt')
+    with engine.lock,engine.db:
+        p=engine.get(project);active=current_plan(p)
+        old=p.get('director_handoff_results',{}).get(rev,{}).get(action)
+        if old:
+            if old!=result:raise ValueError('Conflicting receipt; preserve immutable result')
+            return
+        if rev!=revision(active) or action not in {a['id'] for a in active['parallel']} or action not in p.get('director_handoffs',{}).get(rev,{}):raise ValueError('Current dispatched action required')
+        p.setdefault('director_handoff_results',{}).setdefault(rev,{})[action]=copy.deepcopy(result)
+        engine.save(p);engine.event(project,'specialist receipt',action+' · '+result['status']+' · '+result['evidence'])
+
+def install_plan(engine,plan):
+    """Lead-only plan transition; never overwrite an outstanding dispatch."""
+    if plan.get('project')!=PLAN['project'] or not isinstance(plan.get('id'),str) or not plan.get('parallel'):raise ValueError('Invalid plan')
+    actions=plan['parallel'];ids=[a['id'] for a in actions]
+    if len(set(ids))!=len(ids) or any(not all(isinstance(a.get(k),str) and a[k] for k in ('id','destination','prompt','kind')) for a in actions):raise ValueError('Invalid action')
+    with engine.lock,engine.db:
+        p=engine.get(plan['project']);prev=current_plan(p);rev=revision(prev)
+        if revision(plan)==rev:return
+        history=p.setdefault('director_prior_plans',{})
+        if plan['id']==prev['id'] or any(plan['id']==v['id'] for v in history.values()):raise ValueError('Plan ID already used')
+        if any(a['id'] not in p.get('director_handoff_results',{}).get(rev,{}) for a in prev['parallel']):raise ValueError('Prior plan has outstanding results')
+        history[rev]=copy.deepcopy(prev);p['director_active_plan']=copy.deepcopy(plan)
+        engine.save(p);engine.event(plan['project'],'lead routing','New bounded handoff '+plan['id']+'; no automatic dispatch')
+
+def apply_followup_plan(engine):
+    record_result(engine,PLAN['project'],revision(),'ART-B',ART_B_RESULT)
+    install_plan(engine,NEXT_PLAN)

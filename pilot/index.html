@@ -9,14 +9,14 @@ Dependencies: ${t.deps.join(', ')||'None recorded; confirm with lead'}\nReturn e
  for(const req of desk.recorded_requests){a.append(el('p',req.task+' · '+req.title),link('Recorded request',req.evidence[0]))}
  for(const req of desk.held_requests)a.append(el('p','Held: '+req.task+' — reconcile evidence first'));
  for(const req of desk.unreconciled_claims)a.append(el('p','Unreconciled claim: '+req.task),link('Claim source',req.url));
- root.append(a,el('h3','Blocked dependencies'));
+ root.append(a);if(w.completed?.length){root.append(el('h3','Previous assignments'));for(const x of w.completed){let c=el('article','');c.append(el('b',x.action+' · '+(x.result?.status||'unreconciled')),el('p',x.result?.detail||''));if(x.result)c.append(link('Exact result evidence',x.result.evidence));root.append(c)}}root.append(el('h3','Blocked dependencies'));
  for(const b of w.blocked)root.append(el('p',b.id+' · '+b.reason),link('Gate evidence',b.evidence));
  root.append(el('b',w.director_next))
 }
 function renderDirectorRouting(){
  const root=$('directorRouting'),h=meta.director_handoff;root.hidden=!h;root.replaceChildren();if(!h)return;
  root.append(el('h3','Director handoff — parallel work'),el('p',h.notice),link('Source specialist report',h.evidence));
- if(h.all_sent){root.append(el('p','Both prompts reported sent. Do not send them again.'));for(const a of h.parallel.filter(x=>x.reconciled_result))root.append(el('p',a.id+' · '+a.reconciled_result.status),link('Reconciled result',a.reconciled_result.evidence));root.append(el('p','Outstanding results: '+(h.awaiting_results.join(', ')||'none')),el('p','Notify Lead on the next outstanding result or blocker.'),el('pre',h.on_completion));return}
+ if(h.all_sent){root.append(el('p','Current prompts reported sent. Do not send them again.'));for(const a of h.parallel.filter(x=>x.reconciled_result))root.append(el('p',a.id+' · '+a.reconciled_result.status),link('Reconciled result',a.reconciled_result.evidence));root.append(el('p','Outstanding results: '+(h.awaiting_results.join(', ')||'none')),el('p','Notify Lead on the next outstanding result or blocker; continue independent work now.'),el('pre',h.on_completion));return}
  for(const a of h.parallel){
   let box=el('details','');box.open=!a.manual_record;box.append(el('summary',a.id+' · '+a.destination+(a.manual_record?' · sent (manual record)':'')));
   box.append(el('p',a.kind==='optional_trial_requires_director_authorization'?'Director authorization: send only if you authorize this bounded free trial.':'Existing specialist continuation; no duplicate commission.'),el('pre',a.prompt));
