@@ -24,7 +24,8 @@
  }
  // Optional artist-calibrated distance per complete walk cycle in native scene pixels.
  function clipTime(clip,m,t){return clip.stride&&m.clipName==='walk'?m.walkDistance/clip.stride*clip.frames.reduce((n,f)=>n+f.ms,0):t-m.clipStart}
- function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),left=animate?(clip.loop===false?Math.min(Math.max(0,t),duration-1):Math.max(0,t)%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
+ // Ignore sub-microsecond floating-point accumulation at exact frame boundaries.
+ function frameFor(clip,t,animate=true){let duration=clip.frames.reduce((n,f)=>n+f.ms,0),elapsed=Math.max(0,t)+1e-7,left=animate?(clip.loop===false?Math.min(elapsed,duration-1):elapsed%duration):0;for(let f of clip.frames){if(left<f.ms)return f;left-=f.ms}return clip.frames.at(-1)}
  // Reverse paint-order selection: skip transparent pixels, stop at opaque foreground.
  function pick(items,x,y,alpha){
    for(let i=items.length-1;i>=0;i--){
@@ -35,6 +36,12 @@
    }return null
  }
  function cycle(ids,chosen,delta){if(!ids.length)return null;let i=ids.indexOf(chosen);return ids[i<0?(delta<0?ids.length-1:0):(i+delta+ids.length)%ids.length]}
+ // Actor-owned contact follows actual foot transform. It is presentation-only, never hit/collision geometry.
+ function contactShadow(a,m,size){
+   const sh=a.contact_shadow;if(!sh||!size)return null;
+   const scale=a.scale*(sh.scale??1),offset=sh.offset??[0,0];
+   return {kind:'shadow',asset:sh.asset,rect:[m.position[0]+offset[0]*a.scale-sh.anchor[0]*scale,m.position[1]+offset[1]*a.scale-sh.anchor[1]*scale,size[0]*scale,size[1]*scale],order:depth(a,m)-1,opacity:sh.opacity??1};
+ }
  function depth(a,m){return a.depth==='feet'?a.z+m.position[1]:a.z}
- return {graph,route,create,step,frameFor,clipTime,depth,pick,cycle};
+ return {graph,route,create,step,frameFor,clipTime,depth,contactShadow,pick,cycle};
 });

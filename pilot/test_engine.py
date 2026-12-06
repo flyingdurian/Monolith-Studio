@@ -1,3 +1,4 @@
+from test_clock import fixture_time
 import unittest,tempfile,json,io
 from pathlib import Path
 from engine import Engine,parse_report,NOW
@@ -21,6 +22,7 @@ class Test(unittest.TestCase):
         self.e.sync(self.repo,f);self.assertEqual(len(self.e.view(self.repo)['records']),1);self.assertEqual(self.t('ART-005')['state'],'ready');self.assertRaises(OSError,self.e.sync,self.repo,lambda *x:(_ for _ in ()).throw(OSError('offline')));self.assertEqual(len(self.e.view(self.repo)['records']),1)
     def test_report(self):
         x=dict(version='1.0',project=self.repo,department='art',work_order='ART-005',issue=47,status='delivered',dependencies=[],deliverables=['PR #50'],validation=[],blockers=[],next_action='Lead review',approval_required=False);b='```monolith-report\n'+json.dumps(x)+'\n```';self.assertEqual(parse_report(b,self.repo,47),x);self.assertIsNone(parse_report(b,self.repo,46));x['deliverables']=[];self.assertIsNone(parse_report('```monolith-report\n'+json.dumps(x)+'\n```',self.repo,47))
+    @fixture_time
     def test_projection(self):
         self.assertEqual(len(self.e.projection(self.repo)),8);self.assertEqual(next(x for x in self.e.projection(self.repo) if x['name']=='QA Engineer')['state'],'error');self.op(op='refresh',id='ART-005',note='Ready');self.op(op='transition',id='ART-005',state='submitted',note='Sent');self.assertEqual(next(x for x in self.e.projection(self.repo) if x['name']=='Art Director')['state'],'idle')
     def test_http(self):

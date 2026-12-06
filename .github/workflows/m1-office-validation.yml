@@ -2,7 +2,7 @@ name: Monolith internal packaged runtime
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'work/mon-art-003-static-review']
     paths:
       - 'pilot/**'
       - '.github/workflows/m1-office-validation.yml'
@@ -34,14 +34,23 @@ jobs:
               z.extractall('/tmp/monolith-extracted')
           PY
           sha256sum /tmp/monolith-internal.zip
+      - name: Transfer public source-only package for private local art review
+        if: github.ref == 'refs/heads/work/mon-art-003-static-review'
+        uses: actions/upload-artifact@v4
+        with:
+          name: monolith-static-review-source
+          path: /tmp/monolith-internal.zip
+          retention-days: 1
       - name: Extracted package regression suite
         working-directory: /tmp/monolith-extracted/pilot
         run: |
-          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry
+          python -m unittest -v test_engine test_m11 test_m12 test_reset test_scene test_direction test_art_intake test_sync_integrity test_art_decisions test_art_registry test_static_review test_direction_review test_director_handoff test_workflow_briefing test_lead_review test_session_scope test_ambient test_studio_layout test_review_bundle test_atelier_preview test_environment_preflight test_review_workstations test_review_pose test_studio_spaces test_pose_review_bundle test_studio_directory test_identity_overview test_room_interaction test_paired_pose test_empty_office_pose test_master02
           node test_motion.js
+          node test_overview.js
       - name: Browser dependencies (CI only)
         run: |
-          python -m pip install playwright
+          python -m pip install playwright Pillow==12.3.0
+          cd /tmp/monolith-extracted/pilot && python -m unittest -v test_environment_pixel_audit test_master02_pixels test_master02_seated
           python -m playwright install --with-deps chromium
       - name: Real packaged runtime and read-only GitHub sync; synthetic native-size art compatibility
         env:
@@ -54,3 +63,11 @@ jobs:
           trap 'kill "$PID" || true; tail -50 /tmp/monolith.log' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:19001/api/view >/dev/null && break; sleep 1; done
           python smoke_reset.py
+          kill "$PID"
+          wait "$PID" || true
+          python smoke_ambient.py
+          python smoke_atelier.py
+          python smoke_review_workstations.py
+          python smoke_review_pose.py
+          python smoke_studio_directory.py
+          python smoke_empty_office_pose.py
