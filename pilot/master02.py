@@ -72,6 +72,7 @@ def validate_slice(root,manifest,source_path):
     require(manifest['version']=='master-02-slice-1' and manifest['source_sha256']==SOURCE_SHA,'slice revision')
     require(manifest['bay'] in BAYS,'unknown bay')
     r=manifest['rect'];require(bounded(r,[0,0,*SIZE]),'bay bounds')
+    require(manifest['bay']!='lower-1' or r==[145,550,280,188],'lower-1 exact native intake crop')
     x,y,w,h=r; local=[0,0,w,h]
     insert=manifest['insert'];label=manifest['label'];screens=manifest['screens']
     require(bounded(insert,local) and bounded(label,local),'insert/label bounds')
@@ -84,19 +85,25 @@ def validate_slice(root,manifest,source_path):
     glass=read_pinned(root,assets['glass'],'RGBA',(w,h))
     front=read_pinned(root,assets['foreground'],'RGBA',(w,h))
     chair=read_pinned(root,assets['chair'],'RGBA',(insert[2],insert[3]))
-    for i,screen in enumerate(screens,1):read_pinned(root,assets[f'screen-{i}'],'RGBA',tuple(screen[2:]))
+    neutral_screens=[]
+    for i,screen in enumerate(screens,1):
+        overlay=read_pinned(root,assets[f'screen-{i}'],'RGBA',tuple(screen[2:]))
+        require(overlay.getchannel('A').getextrema()[1]>0,'empty screen overlay')
+        neutral_screens.append((screen,overlay))
     alpha=glass.getchannel('A');require(alpha.getextrema()[0]==0 and sum(alpha.histogram()[1:255])>0,'glass requires transparent and partially transmitting pixels')
     require(chair.getchannel('A').getextrema()==(0,255),'independent transparent chair')
     require(front.getchannel('A').getextrema()==(0,255),'independent opaque foreground with transparency')
     empty=Image.alpha_composite(Image.alpha_composite(clean,glass),front).convert('RGB')
     original=source.crop((x,y,x+w,y+h))
     diff=ImageChops.difference(empty,original)
-    return dict(empty=empty,changed_pixels=sum(1 for v in diff.getdata() if any(v)),difference_bounds=diff.getbbox(),chair=chair,glass=glass,foreground=front,clean=clean)
+    return dict(empty=empty,changed_pixels=sum(1 for v in diff.getdata() if any(v)),difference_bounds=diff.getbbox(),chair=chair,glass=glass,foreground=front,clean=clean,neutral_screens=neutral_screens)
 
-def occupied_preview(result,insert,character=None):
+def occupied_preview(result,insert,character=None,neutral_monitors=True):
     """Static art proof only; character is an independently supplied RGBA insert."""
     from PIL import Image
     canvas=result['clean'].copy()
+    if neutral_monitors:
+        for screen,overlay in result['neutral_screens']:canvas.alpha_composite(overlay,tuple(screen[:2]))
     canvas.alpha_composite(result['chair'],tuple(insert[:2]))
     if character is not None:
         require(character.mode=='RGBA' and character.size==tuple(insert[2:]),'character native insert size')
