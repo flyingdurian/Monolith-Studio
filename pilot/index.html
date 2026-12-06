@@ -127,6 +127,32 @@ function renderMaster02Reference(parent,m,scope){
  }
  if(slice){const controls=el('div','');controls.className='row';controls.append(...options.map(([,b])=>b));panel.append(controls,detail);if(slice.review_only)panel.append(el('small',slice.screen_only?'R2 neutral-screen review · standalone chair excluded.':'ART-MASTER-LAYER-01 · historical chair and monitor diagnostic; no production acceptance.'));mark()}
  ready.then(()=>{if(active()){base.hidden=false;notice.textContent='Exact approved artwork · no live occupancy or monitor evidence.';for(const [,b] of options)b.disabled=false}}).catch(()=>{if(active()){frame.hidden=true;notice.textContent='Approved artwork unavailable; recorded work and room inspection remain accessible.'}});
+
+ const placement=review.placement;
+ if(placement){
+  const controls=el('section','');controls.setAttribute('aria-label','Approved placement benchmark');controls.className='master02-native';
+  const status=el('p','Bottom-right placement benchmark only · no specialist assignment or presence.');status.setAttribute('role','status');
+  const toggle=btn('Preview approved focused placement',()=>showPlacement(true)),reset=btn('Restore approved empty overview',()=>showPlacement(false));
+  toggle.disabled=true;reset.disabled=true;let ticket=0,overlay=null;
+  const detailCanvas=el('canvas','');detailCanvas.hidden=true;detailCanvas.setAttribute('role','img');detailCanvas.setAttribute('aria-label','Native placement artwork');
+  controls.append(el('h3','ART-PLACEMENT-02 · approved visual proportions'),status,toggle,reset,detailCanvas);panel.append(controls);
+  const remove=()=>{overlay?.remove();overlay=null;detailCanvas.hidden=true;toggle.setAttribute('aria-pressed','false')};
+  function showPlacement(on){
+   const n=++ticket;if(!active())return;
+   if(!on){remove();status.textContent='Approved empty overview restored.';return}
+   status.textContent='Loading approved placement artwork…';
+   const [x,y,w,h]=placement.rect,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   Promise.all([ready,...[placement.empty,placement.focused].map(entry=>{const im=new Image();return load(im,entry.asset,entry.size).then(()=>im)})]).then(([,empty,actor])=>{
+    if(!active()||ticket!==n)return;
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');ctx.drawImage(empty,0,0);ctx.drawImage(actor,0,0);
+    canvas.className='master02-patch master02-placement-patch';canvas.style.cssText='position:absolute;z-index:2;left:'+100*x/review.size[0]+'%;top:'+100*y/review.size[1]+'%;width:'+100*w/review.size[0]+'%;height:'+100*h/review.size[1]+'%';
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Approved focused placement benchmark, art only');
+    remove();overlay=canvas;frame.append(canvas);detailCanvas.width=w;detailCanvas.height=h;detailCanvas.getContext('2d').drawImage(canvas,0,0);detailCanvas.hidden=false;toggle.setAttribute('aria-pressed','true');
+    status.textContent='Artwork only. Monitor and glass holdouts preserved; no live occupancy.';
+   }).catch(()=>{if(active()&&ticket===n){remove();status.textContent='Placement unavailable; approved empty overview retained.'}});
+  }
+  toggle.setAttribute('aria-pressed','false');ready.then(()=>{if(active()){toggle.disabled=false;reset.disabled=false}}).catch(()=>{});
+ }
  const seated=review.seated||review.support,binding=MonolithOverview.seatedBinding(p,m,seated);
  if(binding){
   const section=el('section','');section.className='master02-native';section.setAttribute('aria-label',seated.support_only?'Empty workstation and screen review':'Combined seated-state review');
