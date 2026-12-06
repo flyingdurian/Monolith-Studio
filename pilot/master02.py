@@ -132,14 +132,23 @@ class Master02Review:
     No character/role asset or live activity is implied by a chair-only proof.
     """
     project=PROJECT
-    def __init__(self,source_path,slice_manifest=None,layer01=None):
-        require(not (slice_manifest and layer01),'choose raw slice or exact prepared layer-01, not both')
+    def __init__(self,source_path,slice_manifest=None,layer01=None,screens_r2=None,seated=None,seated_sha=None):
+        require(sum(x is not None for x in (slice_manifest,layer01,screens_r2))<=1,'choose only one legacy or screen review')
+        require(bool(seated)==bool(seated_sha),'seated manifest and explicit SHA required together')
         from io import BytesIO
         raw=source_bytes(source_path)
         self.files={'approved-base':raw}
         self.public=dict(project=PROJECT,version='master-02-review-1',size=list(SIZE),
                          source_sha256=SOURCE_SHA,base='approved-base',slice=None,
                          activity_telemetry=False,production_navigation=False)
+        if screens_r2 is not None:
+            from master02_screens_r2 import load_r2_screens
+            files,public=load_r2_screens(screens_r2)
+            self.files.update(files);self.public['slice']=public
+        if seated is not None:
+            from master02_seated import load_seated
+            files,public=load_seated(seated,seated_sha)
+            self.files.update(files);self.public['seated']=public
         if layer01 is not None:
             from master02_layer01 import load_layer01
             files,public=load_layer01(layer01)
@@ -160,12 +169,19 @@ class Master02Review:
                 layers=dict(clean=put('slice-clean',result['clean']),glass=put('slice-glass',result['glass']),
                     foreground=put('slice-foreground',result['foreground']),chair=put('slice-chair-layer',result['chair']),
                     screens=[put('slice-screen-'+str(i),im) for i,(_,im) in enumerate(result['neutral_screens'],1)]))
-    def view(self,project):
+    def view(self,project,directory=None):
         if project!=self.project:return None
         from copy import deepcopy
-        return deepcopy(self.public)
-    def asset(self,project,key):
-        return self.files.get(key) if project==self.project else None
+        from master02_seated import binding_matches
+        out=deepcopy(self.public)
+        if out.get('seated') and not binding_matches(out['seated'],directory):out.pop('seated')
+        return out
+    def asset(self,project,key,directory=None):
+        if project!=self.project:return None
+        if key.startswith('seated-'):
+            from master02_seated import binding_matches
+            if not self.public.get('seated') or not binding_matches(self.public['seated'],directory):return None
+        return self.files.get(key)
 
 if __name__=='__main__':
     import argparse

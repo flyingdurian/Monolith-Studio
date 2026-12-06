@@ -46,3 +46,19 @@ const masterRoster=build(masterProject,null,(_,r)=>r==='lead'?{id:'REAL',title:'
 const master=master02Composition(masterProject,masterProgram,masterRoster);
 assert.equal(master.lead.roles[0].role,'lead');assert.equal(master.lead.monitor,'blocked');assert.equal(master.floors[0].offices[0].flex,true);assert.equal(master.vacant,3);assert.equal(master.assigned,7);assert.equal(master.floors.flatMap(f=>f.offices).flatMap(r=>r.roles).filter(s=>s.role==='lead').length,0);assert.equal(master.floors[0].shared.find(r=>r.id==='reception').unmapped,true);assert.equal(master.lead.presence,'unobserved');assert.equal(master02Composition(masterProject,{...masterProgram,master02:{...masterProgram.master02,project:'wrong/repo'}},masterRoster),null);
 console.log('Master 02: unique Lead, ten capacity, flex, recorded monitor classification and scoped allocation passed');
+
+const {seatedSuggestion,seatedBinding}=require('./studio_overview.js');
+assert.equal(seatedSuggestion({state:'working'}),'focused');
+assert.equal(seatedSuggestion({state:'review'}),'reviewing');
+assert.equal(seatedSuggestion({state:'blocked'}),'blocked');
+assert.equal(seatedSuggestion({state:'delivered'}),'delivery-ready');
+assert.equal(seatedSuggestion({state:'ready'}),'neutral');
+assert.equal(seatedSuggestion({state:'unknown'}),null);
+assert.equal(seatedSuggestion({state:'working',stale:true}),null);
+assert.notEqual(seatedSuggestion({state:'waiting'}),'break');
+const bound={master02:true,sourceSha:'source',lead:null,floors:[{offices:[{id:'office-2',physicalBay:'lower-2',roles:[{role:'art',state:'blocked'}]}]}]};
+const pack={project:'a/b',source_sha256:'source',bay:'lower-2',room:'office-2',role:'art'};
+assert.equal(seatedBinding({repo:'a/b'},bound,pack).suggestion,'blocked');
+assert.equal(seatedBinding({repo:'other/repo'},bound,pack),null);
+assert.equal(seatedBinding({repo:'a/b'},bound,{...pack,role:'lead'}),null);
+console.log('Combined seated-state suggestions: recorded status only; exact role/bay/source binding.');

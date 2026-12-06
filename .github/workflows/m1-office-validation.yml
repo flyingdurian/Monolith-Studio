@@ -50,7 +50,7 @@ jobs:
       - name: Browser dependencies (CI only)
         run: |
           python -m pip install playwright Pillow==12.3.0
-          cd /tmp/monolith-extracted/pilot && python -m unittest -v test_environment_pixel_audit test_master02_pixels
+          cd /tmp/monolith-extracted/pilot && python -m unittest -v test_environment_pixel_audit test_master02_pixels test_master02_seated
           python -m playwright install --with-deps chromium
       - name: Real packaged runtime and read-only GitHub sync; synthetic native-size art compatibility
         env:

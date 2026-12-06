@@ -64,7 +64,18 @@
   const bay=(key)=>{const r=roomFor(m.bays[key],key);return {...r,monitor:monitor(r.roles[0]?.state),presence:'unobserved'}};
   const lead=bay('lead-top');
   const floors=['lower','upper'].map((name,i)=>({id:'floor-'+(i+1),offices:Array.from({length:5},(_,j)=>bay(name+'-'+(j+1))),shared:Object.entries(m.facilities).filter(([key])=> (i===0?['lower-hub','reception','kitchen','vending']:['upper-hub','lounge','gaming']).includes(key)).map(([key,id])=>({id:id||key,label:key.replaceAll('-',' '),unmapped:!id}))}));
-  return {...old,lead,floors,master02:true,physicalWorkstations:11,elevator:m.elevator};
+  return {...old,lead,floors,master02:true,physicalWorkstations:11,elevator:m.elevator,sourceSha:m.source_sha256};
  }
- root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition};
+ // A recorded state is only an illustration suggestion, never occupancy.
+ function seatedSuggestion(station){
+  if(!station||station.stale||station.state==='stale'||station.state==='unknown')return null;
+  return ({working:'focused',review:'reviewing',blocked:'blocked',delivered:'delivery-ready'})[station.state]||'neutral';
+ }
+ function seatedBinding(project,composition,pack){
+  if(!pack||!composition?.master02||pack.project!==project.repo||pack.source_sha256!==composition.sourceSha)return null;
+  const room=[composition.lead,...composition.floors.flatMap(f=>f.offices)].find(r=>r?.physicalBay===pack.bay);
+  if(!room||room.flex||room.vacant||room.id!==pack.room||room.roles.length!==1||room.roles[0].role!==pack.role)return null;
+  return {station:room.roles[0],suggestion:seatedSuggestion(room.roles[0])};
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding};
 })(typeof window==='undefined'?globalThis:window);
