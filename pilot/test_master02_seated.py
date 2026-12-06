@@ -16,6 +16,22 @@ def fixture(root):
     def save():
         path=root/'manifest.json';path.write_text(json.dumps(m));return path,hashlib.sha256(path.read_bytes()).hexdigest()
     return m,save
+
+def support_fixture(root,source_sha):
+    import master02_support as s
+    root.mkdir(parents=True,exist_ok=True)
+    m,_=fixture(root)
+    m={k:m[k] for k in ('project','bay','room','role','rect','empty','screens')}
+    m.update(status='supporting-art-only-not-seated-manifest',source_sha256=source_sha,states={},occlusion='not-yet-authored')
+    path=root/'preflight.json';path.write_text(json.dumps(m))
+    with patch.multiple(s,MANIFEST_SHA=hashlib.sha256(path.read_bytes()).hexdigest(),SOURCE_SHA=source_sha,SCREEN_RECTS=[v['rect'] for v in m['screens']]):
+        return s.load_support(root)
+
+def add_support_fixture(review,root):
+    files,public=support_fixture(root,review.public['source_sha256'])
+    review.files.update(files);review.public['support']=public
+    return review
+
 class Seated(unittest.TestCase):
     def test_scope_combined_order_and_rejections(self):
         from master02_seated import compose_native
@@ -54,4 +70,20 @@ class Seated(unittest.TestCase):
                 self.assertIsNone(review.asset(PROJECT,'seated-state-neutral'))
                 self.assertIsNone(review.asset('other/repo','seated-state-neutral',d))
                 self.assertEqual(review.asset(PROJECT,'seated-state-neutral',d),(sub/'neutral.png').read_bytes())
+    def test_support_has_no_character_and_is_scoped(self):
+        from master02 import Master02Review
+        from test_master02_pixels import review_fixture
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);review=add_support_fixture(review_fixture(root/'base'),root/'support')
+            pack=review.public['support']
+            self.assertEqual(pack['states'],{})
+            self.assertNotIn('character',pack)
+            self.assertNotIn('insert',pack)
+            d=dict(project=PROJECT,master02=dict(source_sha256=pack['source_sha256'],bays={'lower-2':'office-2'}),rooms=[dict(id='office-2',kind='agent-office',roles=['art'])])
+            self.assertIn('support',review.view(PROJECT,d))
+            self.assertNotIn('seated',review.view(PROJECT,d))
+            self.assertNotIn('support',review.view(PROJECT))
+            self.assertIsNone(review.asset('other/repo','seated-screen-1',d))
+            self.assertIsNone(review.asset(PROJECT,'seated-state-neutral',d))
+            self.assertEqual(review.asset(PROJECT,'seated-screen-1',d),(root/'support'/'screen-1.png').read_bytes())
 if __name__=='__main__':unittest.main()

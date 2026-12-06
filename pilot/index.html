@@ -127,30 +127,31 @@ function renderMaster02Reference(parent,m,scope){
  }
  if(slice){const controls=el('div','');controls.className='row';controls.append(...options.map(([,b])=>b));panel.append(controls,detail);if(slice.review_only)panel.append(el('small',slice.screen_only?'R2 neutral-screen review · standalone chair excluded.':'ART-MASTER-LAYER-01 · historical chair and monitor diagnostic; no production acceptance.'));mark()}
  ready.then(()=>{if(active()){base.hidden=false;notice.textContent='Exact approved artwork · no live occupancy or monitor evidence.';for(const [,b] of options)b.disabled=false}}).catch(()=>{if(active()){frame.hidden=true;notice.textContent='Approved artwork unavailable; recorded work and room inspection remain accessible.'}});
- const seated=review.seated,binding=MonolithOverview.seatedBinding(p,m,seated);
+ const seated=review.seated||review.support,binding=MonolithOverview.seatedBinding(p,m,seated);
  if(binding){
-  const section=el('section','');section.className='master02-native';section.setAttribute('aria-label','Combined seated-state review');
-  const info=el('p','No seated art displayed. This is manual artwork review, not observed presence.');
+  const section=el('section','');section.className='master02-native';section.setAttribute('aria-label',seated.support_only?'Empty workstation and screen review':'Combined seated-state review');
+  const info=el('p',seated.support_only?'Character artwork unavailable. Empty bay and screen assets only.':'No seated art displayed. This is manual artwork review, not observed presence.');
   const select=el('select','');select.setAttribute('aria-label','Seated artwork state');
   const none=el('option','Empty workstation');none.value='';select.append(none);
   for(const key of Object.keys(seated.states)){const o=el('option',key.replaceAll('-',' '));o.value=key;select.append(o)}
   const label=el('label','Neutral screen art ');const screen=el('input','');screen.type='checkbox';screen.checked=seated.screens.length>0;screen.disabled=!seated.screens.length;label.append(screen);
   const reset=btn('Restore approved original',()=>{++seatGen;seatCanvas?.remove();seatCanvas=null;select.value='';info.textContent='Approved original restored.'});
-  section.append(el('h3',binding.station.name+' · seated artwork (not live)'),el('p','Recorded work: '+(MonolithOffice.labels[binding.station.state]||binding.station.state)+' · '+(binding.suggestion?'Illustration suggestion: '+binding.suggestion:'No state illustration suggested')),select,label,reset,info);panel.append(section);
+  const apply=btn('Preview workstation artwork',()=>renderSeat());apply.disabled=true;
+  section.append(el('h3',binding.station.name+(seated.support_only?' · empty bay and screens':' · seated artwork (not live)')),el('p','Recorded work: '+(MonolithOffice.labels[binding.station.state]||binding.station.state)+(seated.support_only?'':(' · '+(binding.suggestion?'Illustration suggestion: '+binding.suggestion:'No state illustration suggested')))));if(!seated.support_only)section.append(select);section.append(label,apply,reset,info);panel.append(section);
   let seatGen=0,seatCanvas=null;select.disabled=true;
   function renderSeat(){
    const n=++seatGen,key=select.value,showScreens=screen.checked;
    const [x,y,w,h]=seated.rect,canvas=el('canvas','');canvas.width=w;canvas.height=h;
-   canvas.className='master02-patch';canvas.style.cssText='position:absolute;z-index:2;left:'+100*x/review.size[0]+'%;top:'+100*y/review.size[1]+'%;width:'+100*w/review.size[0]+'%;height:'+100*h/review.size[1]+'%';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Authored workstation comparison, not live occupancy');
+   canvas.className='master02-patch master02-seated-patch';canvas.style.cssText='position:absolute;z-index:2;left:'+100*x/review.size[0]+'%;top:'+100*y/review.size[1]+'%;width:'+100*w/review.size[0]+'%;height:'+100*h/review.size[1]+'%';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Authored workstation comparison, not live occupancy');
    const ordered=[[seated.empty,[0,0]]];if(showScreens)for(const s of seated.screens)ordered.push([s,s.rect.slice(0,2)]);
    if(key&&seated.states[key])ordered.push([seated.states[key],seated.insert.slice(0,2)]);
-   info.textContent='Loading combined artwork…';
+   info.textContent='Loading workstation artwork…';
    Promise.all([ready,...ordered.map(([entry,pos])=>{const im=new Image();return load(im,entry.asset,entry.size).then(()=>[im,pos])})]).then(([, ...items])=>{
     if(!active()||n!==seatGen)return;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');for(const [im,pos] of items)ctx.drawImage(im,...pos);
-    seatCanvas?.remove();seatCanvas=canvas;frame.append(canvas);info.textContent=(key?'Combined character and chair: '+key:'Empty workstation')+' · artwork only, not observed presence.';
-   }).catch(()=>{if(active()&&n===seatGen){seatCanvas?.remove();seatCanvas=null;select.value='';info.textContent='Seated comparison unavailable; approved original retained.'}});
+    seatCanvas?.remove();seatCanvas=canvas;frame.append(canvas);info.textContent=(key?'Combined character and chair: '+key:showScreens?'Empty workstation with neutral screens':'Empty workstation')+' · artwork only, not observed presence.';
+   }).catch(()=>{if(active()&&n===seatGen){seatCanvas?.remove();seatCanvas=null;select.value='';info.textContent='Workstation comparison unavailable; approved original retained.'}});
   }
-  select.onchange=renderSeat;screen.onchange=renderSeat;ready.then(()=>{if(active())select.disabled=false}).catch(()=>{});
+  select.onchange=renderSeat;screen.onchange=renderSeat;ready.then(()=>{if(active()){select.disabled=false;apply.disabled=false}}).catch(()=>{});
  }
 
 }

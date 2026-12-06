@@ -132,9 +132,10 @@ class Master02Review:
     No character/role asset or live activity is implied by a chair-only proof.
     """
     project=PROJECT
-    def __init__(self,source_path,slice_manifest=None,layer01=None,screens_r2=None,seated=None,seated_sha=None):
+    def __init__(self,source_path,slice_manifest=None,layer01=None,screens_r2=None,seated=None,seated_sha=None,seated_support=None):
         require(sum(x is not None for x in (slice_manifest,layer01,screens_r2))<=1,'choose only one legacy or screen review')
         require(bool(seated)==bool(seated_sha),'seated manifest and explicit SHA required together')
+        require(not (seated and seated_support),'choose seated pack or supporting art, not both')
         from io import BytesIO
         raw=source_bytes(source_path)
         self.files={'approved-base':raw}
@@ -145,6 +146,10 @@ class Master02Review:
             from master02_screens_r2 import load_r2_screens
             files,public=load_r2_screens(screens_r2)
             self.files.update(files);self.public['slice']=public
+        if seated_support is not None:
+            from master02_support import load_support
+            files,public=load_support(seated_support)
+            self.files.update(files);self.public['support']=public
         if seated is not None:
             from master02_seated import load_seated
             files,public=load_seated(seated,seated_sha)
@@ -174,13 +179,15 @@ class Master02Review:
         from copy import deepcopy
         from master02_seated import binding_matches
         out=deepcopy(self.public)
-        if out.get('seated') and not binding_matches(out['seated'],directory):out.pop('seated')
+        for key in ('seated','support'):
+            if out.get(key) and not binding_matches(out[key],directory):out.pop(key)
         return out
     def asset(self,project,key,directory=None):
         if project!=self.project:return None
         if key.startswith('seated-'):
             from master02_seated import binding_matches
-            if not self.public.get('seated') or not binding_matches(self.public['seated'],directory):return None
+            pack=self.public.get('seated') or self.public.get('support')
+            if not pack or not binding_matches(pack,directory):return None
         return self.files.get(key)
 
 if __name__=='__main__':

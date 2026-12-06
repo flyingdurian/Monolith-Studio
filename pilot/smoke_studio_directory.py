@@ -17,6 +17,7 @@ from test_room_interaction import room_pose
 from test_paired_pose import add_paired_pose
 from scene_pack import ScenePack
 from test_master02_pixels import review_fixture
+from test_master02_seated import add_support_fixture
 
 BASE='http://127.0.0.1:19001'
 def url(repo,room=None):return BASE+'/?'+urlencode({'project':repo,**({'room':room} if room else {})})
@@ -34,7 +35,7 @@ def main():
         pose_fixture(root/'monolith');mon=ScenePack(root/'monolith')
         before={r:e.get(r) for r in (MONOLITH,PILOT)}
         with bind_server() as server:
-            master_review=review_fixture(root/'master02-fixture');server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog},master02_review=master_review));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            master_review=add_support_fixture(review_fixture(root/'master02-fixture'),root/'support-fixture');server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog},master02_review=master_review));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(headless=True)
@@ -93,6 +94,15 @@ def main():
                         page.reload();page.wait_for_function("managementPreview&&overviewMode&&document.querySelector('.master02-base')&&!document.querySelector('.master02-base').hidden")
                         assert master.locator('.master02-patch').count()==0
 
+                        support=master.get_by_role('region',name='Empty workstation and screen review')
+                        assert support.is_visible() and support.get_by_role('combobox').count()==0
+                        support.get_by_role('button',name='Preview workstation artwork').click()
+                        patch=master.locator('.master02-seated-patch');patch.wait_for(state='visible')
+                        assert patch.evaluate('(c)=>Array.from(c.getContext("2d").getImageData(21,61,1,1).data)')==[10,20,30,255]
+                        support.get_by_role('button',name='Restore approved original').click()
+                        assert patch.count()==0
+                        assert page.request.get(BASE+'/master02-assets/seated-screen-1?'+urlencode({'project':MONOLITH})).status==404
+                        assert page.request.get(BASE+'/master02-assets/seated-state-neutral?'+urlencode({'project':PILOT})).status==404
                         assert page.request.get(BASE+'/master02-assets/approved-base?'+urlencode({'project':MONOLITH})).status==404
                         assert page.request.get(BASE+'/master02-assets/approved-base').status==404
                         assert management.locator('.management-floor .management-bay').count()==10
