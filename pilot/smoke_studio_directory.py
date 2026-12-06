@@ -18,6 +18,7 @@ from test_paired_pose import add_paired_pose
 from scene_pack import ScenePack
 from test_master02_pixels import review_fixture
 from test_master02_seated import add_support_fixture
+from master02 import SOURCE_SHA
 
 BASE='http://127.0.0.1:19001'
 def url(repo,room=None):return BASE+'/?'+urlencode({'project':repo,**({'room':room} if room else {})})
@@ -35,7 +36,8 @@ def main():
         pose_fixture(root/'monolith');mon=ScenePack(root/'monolith')
         before={r:e.get(r) for r in (MONOLITH,PILOT)}
         with bind_server() as server:
-            master_review=add_support_fixture(review_fixture(root/'master02-fixture'),root/'support-fixture');server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog},master02_review=master_review));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            master_review=add_support_fixture(review_fixture(root/'master02-fixture'),root/'support-fixture');master_review.public['support']['source_sha256']=SOURCE_SHA;master_review.public['source_sha256']=SOURCE_SHA; # Synthetic fixture uses the canonical directory pin, not private pixels.
+            server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog},master02_review=master_review));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(headless=True)
