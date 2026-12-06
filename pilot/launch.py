@@ -204,7 +204,7 @@ def run_server(args,srv):
     url=f'http://127.0.0.1:{PORT}'
     if args.initial_project:
         from urllib.parse import urlencode
-        engine.get(args.initial_project);url+='/?'+urlencode({'project':args.initial_project})
+        engine.get(args.initial_project);url+='/?'+urlencode({'project':args.initial_project,**({'view':'management'} if master_review and args.initial_project==master_review.project else {})})
     print('Monolith Studio — '+url,flush=True)
     if not args.no_browser:webbrowser.open(url)
     try:srv.serve_forever()

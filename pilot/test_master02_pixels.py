@@ -72,7 +72,8 @@ class Master02Pixels(unittest.TestCase):
             source,manifest,sha,rgb=write_fixture(root)
             with patch.multiple(master02,SOURCE_SHA=sha,SOURCE_RGB_SHA=rgb):
                 review=master02.Master02Review(source,manifest)
-                base_only=master02.Master02Review(source)
+                with patch.dict('sys.modules',{'PIL':None}):
+                    base_only=master02.Master02Review(source)
                 self.assertIsNone(base_only.view(master02.PROJECT)['slice'])
                 self.assertEqual(review.asset(master02.PROJECT,'approved-base'),source.read_bytes())
                 self.assertIsNone(review.asset('other/project','approved-base'))

@@ -78,6 +78,10 @@ def main():
                         assert chair.get_attribute('aria-pressed')=='true'
                         assert master.locator('.master02-patch').evaluate('(i)=>[i.naturalWidth,i.naturalHeight]')==[280,188]
                         original.click();assert master.locator('.master02-patch').count()==0
+                        assert 'view=management' in page.url
+                        page.reload();page.wait_for_function("managementPreview&&overviewMode&&document.querySelector('.master02-base')&&!document.querySelector('.master02-base').hidden")
+                        assert master.locator('.master02-patch').count()==0
+
                         assert page.request.get(BASE+'/master02-assets/approved-base?'+urlencode({'project':MONOLITH})).status==404
                         assert page.request.get(BASE+'/master02-assets/approved-base').status==404
                         assert management.locator('.management-floor .management-bay').count()==10

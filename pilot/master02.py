@@ -106,12 +106,21 @@ def occupied_preview(result,insert,character=None,neutral_monitors=True):
     return Image.alpha_composite(Image.alpha_composite(canvas,result['glass']),result['foreground'])
 
 
+def source_bytes(path):
+    """Exact approved source pin permits reference display without Pillow."""
+    import struct
+    raw=Path(path).read_bytes()
+    require(digest(raw)==SOURCE_SHA,'approved source file pin')
+    require(len(raw)>=33 and raw[:8]==b'\x89PNG\r\n\x1a\n' and raw[12:16]==b'IHDR','approved source PNG header')
+    width,height,depth,kind,compression,filtering,interlace=struct.unpack('>IIBBBBB',raw[16:29])
+    require((width,height)==SIZE and depth==8 and kind==2 and compression==0 and filtering==0 and interlace in (0,1),'approved source native RGB header')
+    return raw
+
 def read_source(path):
     """Pin the exact bytes and decode those same bytes, not a second file read."""
     from PIL import Image
     from io import BytesIO
-    raw=Path(path).read_bytes()
-    require(digest(raw)==SOURCE_SHA,'approved source file pin')
+    raw=source_bytes(path)
     with Image.open(BytesIO(raw)) as im:
         require(im.format=='PNG' and im.mode=='RGB' and im.size==SIZE,'approved source dimensions')
         require(digest(im.tobytes())==SOURCE_RGB_SHA,'approved RGB pin')
@@ -125,7 +134,7 @@ class Master02Review:
     project=PROJECT
     def __init__(self,source_path,slice_manifest=None):
         from io import BytesIO
-        raw,_=read_source(source_path)
+        raw=source_bytes(source_path)
         self.files={'approved-base':raw}
         self.public=dict(project=PROJECT,version='master-02-review-1',size=list(SIZE),
                          source_sha256=SOURCE_SHA,base='approved-base',slice=None,
