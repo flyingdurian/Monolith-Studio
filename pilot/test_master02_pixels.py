@@ -115,6 +115,7 @@ class Master02Pixels(unittest.TestCase):
                 result=master02.validate_slice(root,json.loads(manifest.read_text()),source)
                 result['empty'].save(root/'empty.png')
                 master02.occupied_preview(result,[10,100,30,30]).convert('RGB').save(root/'chair-only.png')
+                (root/'manifest.json').write_bytes(manifest.read_bytes())
                 proofs={key:(name,master02.digest((root/name).read_bytes())) for key,name in [('empty','empty.png'),('chair','chair-only.png')]}
                 with patch.multiple(prepared,SOURCE_SHA=sha,MANIFEST_SHA=master02.digest(manifest.read_bytes()),PROOFS=proofs),patch.dict('sys.modules',{'PIL':None}):
                     review=master02.Master02Review(source,layer01=root)
