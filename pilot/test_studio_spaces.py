@@ -27,6 +27,8 @@ class SpaceProgram(unittest.TestCase):
             self.assertEqual(len([x for x in r['rooms'] if x['kind']=='director-office']),1)
             self.assertEqual(r['director_role'],'director')
             self.assertTrue({'meeting-room','kitchen','lounge'}<={x['id'] for x in r['rooms']})
+            self.assertEqual(next(x['floor'] for x in r['rooms'] if x['id']=='kitchen'),'floor-2')
+            self.assertIn({'a':'floor-2-hub','b':'kitchen','mode':'inspection-only'},r['links'])
     def test_all_inspection_links_are_connected_and_not_movement(self):
         for cap in (6,8,10,12):
             r=space_program(project(2),cap);rooms={x['id'] for x in r['rooms']};seen={r['floors'][0]['hub']}

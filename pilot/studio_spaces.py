@@ -55,7 +55,7 @@ def space_program(project, capacity=None, director_role='director'):
         if i == 1:
             if capacity > 6:
                 connect(hub, room('director-office', f, 'director-office', role=director))
-                for amenity in ('meeting-room', 'kitchen', 'lounge'):
+                for amenity in (('meeting-room', 'lounge') if capacity > 8 else ('meeting-room', 'kitchen', 'lounge')):
                     connect(hub, room(amenity, f, amenity))
             else:
                 # Existing HQ contains the shared desk, meeting and lounge; no invented room.
@@ -63,6 +63,7 @@ def space_program(project, capacity=None, director_role='director'):
         else:
             connect(floors[i-2]['hub'], hub)
             connect(hub, room(f+'-break-area', f, 'break-area'))
+            connect(hub, room('kitchen', f, 'kitchen'))
         for j in range(count):
             counter += 1
             role = agents[counter-1] if counter <= len(agents) else None
