@@ -16,6 +16,7 @@ from test_review_pose import pose_fixture
 from test_room_interaction import room_pose
 from test_paired_pose import add_paired_pose
 from scene_pack import ScenePack
+from test_master02_pixels import review_fixture
 
 BASE='http://127.0.0.1:19001'
 def url(repo,room=None):return BASE+'/?'+urlencode({'project':repo,**({'room':room} if room else {})})
@@ -33,7 +34,7 @@ def main():
         pose_fixture(root/'monolith');mon=ScenePack(root/'monolith')
         before={r:e.get(r) for r in (MONOLITH,PILOT)}
         with bind_server() as server:
-            server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog}));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            master_review=review_fixture(root/'master02-fixture');server.set_app(create_app(e,mon,offline=True,default_project=MONOLITH,room_catalogs={PILOT:catalog},master02_review=master_review));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(headless=True)
@@ -63,6 +64,22 @@ def main():
                         page.locator('#overviewToggle').click();page.locator('#managementPreviewToggle').click()
                         management=page.locator('.management-preview')
                         assert management.is_visible()
+                        master=management.locator('.master02-reference')
+                        page.wait_for_function("document.querySelector('.master02-base')&&!document.querySelector('.master02-base').hidden")
+                        assert master.locator('.master02-base').evaluate('(i)=>[i.naturalWidth,i.naturalHeight]')==[1672,941]
+                        original=master.get_by_role('button',name='Approved original',exact=True)
+                        chair=master.get_by_role('button',name='Chair and neutral screens (art only)',exact=True)
+                        assert original.get_attribute('aria-pressed')=='true'
+                        blocked=BASE+'/master02-assets/slice-chair?'+urlencode({'project':PILOT})
+                        page.route(blocked,lambda route:route.abort());chair.click()
+                        page.wait_for_function("document.querySelector('.master02-reference').innerText.includes('Comparison unavailable')")
+                        assert master.locator('.master02-patch').count()==0
+                        page.unroute(blocked);chair.click();page.wait_for_function("document.querySelector('.master02-patch')&&!document.querySelector('.master02-patch').hidden")
+                        assert chair.get_attribute('aria-pressed')=='true'
+                        assert master.locator('.master02-patch').evaluate('(i)=>[i.naturalWidth,i.naturalHeight]')==[280,188]
+                        original.click();assert master.locator('.master02-patch').count()==0
+                        assert page.request.get(BASE+'/master02-assets/approved-base?'+urlencode({'project':MONOLITH})).status==404
+                        assert page.request.get(BASE+'/master02-assets/approved-base').status==404
                         assert management.locator('.management-floor .management-bay').count()==10
                         assert management.locator('.management-director [data-role=lead]').count()==1
                         assert management.locator('.management-floor [data-role=lead]').count()==0
