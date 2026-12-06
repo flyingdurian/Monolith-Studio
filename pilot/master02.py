@@ -62,12 +62,7 @@ def validate_slice(root,manifest,source_path):
     A matching empty image is necessary, not proof of believable occupied glass.
     """
     from PIL import Image,ImageChops
-    root=Path(root).resolve();raw=Path(source_path).read_bytes()
-    require(digest(raw)==SOURCE_SHA,'approved source file pin')
-    with Image.open(source_path) as im:
-        require(im.format=='PNG' and im.mode=='RGB' and im.size==SIZE,'approved source dimensions')
-        require(digest(im.tobytes())==SOURCE_RGB_SHA,'approved RGB pin')
-        source=im.copy()
+    root=Path(root).resolve();_,source=read_source(source_path)
     require(isinstance(manifest,dict) and set(manifest)=={'version','source_sha256','bay','rect','seat','insert','label','screens','assets'},'slice fields')
     require(manifest['version']=='master-02-slice-1' and manifest['source_sha256']==SOURCE_SHA,'slice revision')
     require(manifest['bay'] in BAYS,'unknown bay')
@@ -109,6 +104,54 @@ def occupied_preview(result,insert,character=None,neutral_monitors=True):
         require(character.mode=='RGBA' and character.size==tuple(insert[2:]),'character native insert size')
         canvas.alpha_composite(character,tuple(insert[:2]))
     return Image.alpha_composite(Image.alpha_composite(canvas,result['glass']),result['foreground'])
+
+
+def read_source(path):
+    """Pin the exact bytes and decode those same bytes, not a second file read."""
+    from PIL import Image
+    from io import BytesIO
+    raw=Path(path).read_bytes()
+    require(digest(raw)==SOURCE_SHA,'approved source file pin')
+    with Image.open(BytesIO(raw)) as im:
+        require(im.format=='PNG' and im.mode=='RGB' and im.size==SIZE,'approved source dimensions')
+        require(digest(im.tobytes())==SOURCE_RGB_SHA,'approved RGB pin')
+        return raw,im.copy()
+
+class Master02Review:
+    """Explicit offline master reference and optional native bay comparison.
+    Public metadata never exposes a local path. Bytes are retained only in memory.
+    No character/role asset or live activity is implied by a chair-only proof.
+    """
+    project=PROJECT
+    def __init__(self,source_path,slice_manifest=None):
+        from io import BytesIO
+        raw,_=read_source(source_path)
+        self.files={'approved-base':raw}
+        self.public=dict(project=PROJECT,version='master-02-review-1',size=list(SIZE),
+                         source_sha256=SOURCE_SHA,base='approved-base',slice=None,
+                         activity_telemetry=False,production_navigation=False)
+        if slice_manifest is not None:
+            path=Path(slice_manifest).resolve();manifest=json.loads(path.read_text(encoding='utf-8'))
+            result=validate_slice(path.parent,manifest,source_path)
+            require(manifest['bay']=='lower-1','only bounded lower-1 intake authorized')
+            def put(name,im):
+                out=BytesIO();im.save(out,format='PNG');data=out.getvalue()
+                self.files[name]=data
+                return dict(asset=name,sha256=digest(data),size=list(im.size))
+            self.public['slice']=dict(bay=manifest['bay'],rect=manifest['rect'],insert=manifest['insert'],
+                seat=manifest['seat'],label=manifest['label'],screens=manifest['screens'],
+                changed_pixels=result['changed_pixels'],difference_bounds=result['difference_bounds'],
+                empty=put('slice-empty',result['empty']),
+                chair=put('slice-chair',occupied_preview(result,manifest['insert'])),
+                layers=dict(clean=put('slice-clean',result['clean']),glass=put('slice-glass',result['glass']),
+                    foreground=put('slice-foreground',result['foreground']),chair=put('slice-chair-layer',result['chair']),
+                    screens=[put('slice-screen-'+str(i),im) for i,(_,im) in enumerate(result['neutral_screens'],1)]))
+    def view(self,project):
+        if project!=self.project:return None
+        from copy import deepcopy
+        return deepcopy(self.public)
+    def asset(self,project,key):
+        return self.files.get(key) if project==self.project else None
 
 if __name__=='__main__':
     import argparse

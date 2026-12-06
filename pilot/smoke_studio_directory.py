@@ -70,7 +70,7 @@ def main():
                         assert management.locator('.management-floor [data-room=lower-1] button').count()==0
                         assert '7 / 10 assigned offices' in management.inner_text()
                         assert '3 vacant' in management.inner_text()
-                        assert 'lift access unverified' in management.inner_text()
+                        assert 'lift access unverified' in management.inner_text().lower()
                         assert not management.get_by_text('meeting room',exact=True).count()
                         assert page.evaluate("meta.studio_directory.master02.elevator.navigation===false")
                         management.locator('.management-director [data-role=lead]').click()
