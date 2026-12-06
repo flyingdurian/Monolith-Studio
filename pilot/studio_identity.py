@@ -18,6 +18,8 @@ def validate_signs(signs,pack):
     for a in s['actors']:
         used.update(c['asset'] for c in a['clips'].values());used.update(a.get('portraits',{}).values())
         if a.get('contact_shadow'):used.add(a['contact_shadow']['asset'])
+    if s.get('review_pose'):
+        used.add(s['review_pose']['asset']);used.update(l['asset'] for l in s['review_pose']['layers'])
     for prop in ('approval_prop','lead_prop'):
         if s.get(prop):used.update(v for v in s[prop].values() if isinstance(v,str) and v in assets)
     for sign in signs:

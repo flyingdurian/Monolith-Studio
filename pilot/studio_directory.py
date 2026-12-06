@@ -109,7 +109,9 @@ class RoomCatalog:
             need(stations==allowed,'authored office needs its exact assigned workstation region')
             for key,r in [('approval_prop','director'),('lead_prop','lead')]:
                 need(key not in s or r in allowed,'attention prop belongs to another room')
-            need('review_pose' not in s,'room catalog pose variant not yet supported; author stationary room pose directly')
+            if 'review_pose' in s:
+                pose=s['review_pose'];need(len(allowed)==1 and len(s['actors'])==1 and s['actors'][0].get('role') in allowed,'room pose requires exactly its assigned role')
+                need(not any(overlaps(pose['region'],d['rect']) for d in self.portals[ident]+self.signage[ident]),'room pose cannot overlap doorway or identity surface')
         for ident,signs in self.signage.items():resolve_signs(signs,project,plan)
         for floor,entry in self.overviews.items():
             need(floor in {f['id'] for f in plan['floors']},'unknown overview floor')

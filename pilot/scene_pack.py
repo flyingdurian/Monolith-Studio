@@ -124,11 +124,16 @@ class ScenePack:
             self.public['ambient_layers']=ambient
         if 'review_pose' in m:
             pose=m['review_pose']
-            need(m['version']=='1.1' and m.get('review_mode')=='static-internal' and not walk and not nodes and not nav.get('edges',[]) and 'review_workstations' not in m,'pose comparison requires separate stationary 1.1 scene')
+            need(m['version']=='1.1' and m.get('review_mode')=='static-internal' and not walk and not nodes and not nav.get('edges',[]),'pose comparison requires stationary 1.1 scene')
             need(isinstance(pose,dict) and set(pose)=={'actor','label','region','asset','position','anchor','z','remove_layers','layers'},'pose comparison fields')
             target=next((a for a in actors if a.get('id',a.get('role'))==pose['actor']),None)
             need(target is not None and isinstance(pose['label'],str) and 1<=len(pose['label'])<=80 and rect(pose['region'],w,h),'pose actor, label and local region')
             rx,ry,rw,rh=pose['region']
+            if 'review_workstations' in m:
+                stations=self.public['review_workstations']
+                need(len(stations)==1 and len(actors)==1 and target.get('role')==stations[0]['role'],'room pose requires one assigned actor and workstation')
+                x,y,ww,hh=stations[0]['rect']
+                need(x<=rx and y<=ry and rx+rw<=x+ww and ry+rh<=y+hh,'room pose region must be within assigned workstation')
             # Protect original base, dynamic props, other actor identities and all unrelated regions.
             def local(r):
                 x,y,ww,hh=r;return rx<=x and ry<=y and x+ww<=rx+rw and y+hh<=ry+rh
