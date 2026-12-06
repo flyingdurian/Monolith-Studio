@@ -125,7 +125,7 @@ class ScenePack:
         if 'review_pose' in m:
             pose=m['review_pose']
             need(m['version']=='1.1' and m.get('review_mode')=='static-internal' and not walk and not nodes and not nav.get('edges',[]),'pose comparison requires stationary 1.1 scene')
-            need(isinstance(pose,dict) and set(pose)=={'actor','label','region','asset','position','anchor','z','remove_layers','layers'},'pose comparison fields')
+            need(isinstance(pose,dict) and {'actor','label','region','asset','position','anchor','z','remove_layers','layers'}<=set(pose)<={'actor','label','region','asset','position','anchor','z','remove_layers','layers','empty_default'},'pose comparison fields')
             target=next((a for a in actors if a.get('id',a.get('role'))==pose['actor']),None)
             need(target is not None and isinstance(pose['label'],str) and 1<=len(pose['label'])<=80 and rect(pose['region'],w,h),'pose actor, label and local region')
             rx,ry,rw,rh=pose['region']
@@ -140,8 +140,21 @@ class ScenePack:
             need(isinstance(pose['asset'],str) and pose['asset'] in lookup and pair(pose['position']) and pair(pose['anchor']) and num(pose['z']),'pose asset/anchor/position/depth')
             aw,ah=lookup[pose['asset']]['size'];ax,ay=pose['anchor'];px,py=pose['position']
             need(all(type(n)==int for n in (ax,ay,px,py)) and 0<=ax<=aw and 0<=ay<=ah and local([px-ax,py-ay,aw,ah]),'native pose anchor/placement within local region')
+            # An empty-office comparison does not manufacture an unused standing sprite.
+            # The single target actor's idle asset is its exact stationary preview, hidden by default.
+            empty=pose.get('empty_default',False)
+            need(type(empty) is bool,'empty default flag')
+            if empty:
+                idle=target['clips']['idle']
+                need('review_workstations' in m and len(actors)==1 and target.get('role') and
+                     target.get('depth','fixed')=='fixed' and target['scale']==1 and
+                     target['position']==pose['position'] and target['anchor']==pose['anchor'] and target['z']==pose['z'] and
+                     'contact_shadow' not in target and not target.get('portraits') and
+                     idle['asset']==pose['asset'] and idle['frames'][0]['rect']==[0,0,aw,ah] and
+                     idle['frames'][0].get('anchor',target['anchor'])==pose['anchor'],
+                     'empty-office preview requires exact single stationary actor asset and transform')
             used={lookup[l['asset']]['sha256'] for l in layers}
-            used.update(lookup[c['asset']]['sha256'] for a in actors for c in a['clips'].values())
+            used.update(lookup[c['asset']]['sha256'] for a in actors for c in a['clips'].values() if not(empty and a is target))
             used.update(lookup[v]['sha256'] for a in actors for v in a.get('portraits',{}).values())
             used.update(lookup[a['contact_shadow']['asset']]['sha256'] for a in actors if 'contact_shadow' in a)
             used.update(prop_hashes)
