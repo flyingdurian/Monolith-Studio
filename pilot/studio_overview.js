@@ -24,5 +24,22 @@
   try{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='github.com'||u.username||u.password||u.port||!u.pathname.startsWith('/'+project.repo+'/'))return [];}catch{return []}
   return (project.records||[]).filter(r=>r.url===url);
  }
- root.MonolithOverview={build,evidencePage,exactEvidence};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence};
+ // Spatial allocation is deliberately a schematic until a verified, authored
+ // cutaway plate is supplied. All room states come from the same scoped snapshot.
+ function spatialFloors(project,directory,overview){
+  if(!directory||directory.project!==project.repo)return [];
+  const byRole=new Map(overview.stations.map(s=>[s.role,s]));
+  return directory.floors.map(f=>{
+   const rooms=directory.rooms.filter(r=>r.floor===f.id),offices=rooms.filter(r=>r.kind==='agent-office'),shared=rooms.filter(r=>r.kind!=='agent-office'&&r.kind!=='common-hub'),hub=rooms.find(r=>r.id===f.hub);
+   const plate=directory.overviews?.[f.id]||null,regions=new Map((plate?.regions||[]).map(r=>[r.room,r.rect]));
+   if(!plate){
+    const top=Math.ceil(offices.length/2),bottom=offices.length-top,span=960;
+    offices.forEach((r,i)=>{let first=i<top,n=first?top:bottom,j=first?i:i-top;let w=span/n;regions.set(r.id,[Math.round(20+j*w),first?20:235,Math.floor(w-9),130])});
+    if(hub)regions.set(hub.id,[20,158,951,68]);
+    shared.forEach((r,i)=>{let w=span/Math.max(1,shared.length);regions.set(r.id,[Math.round(20+i*w),387,Math.floor(w-9),95])});
+   }
+   return {id:f.id,size:plate?.size||[1000,500],plate,rooms:rooms.map(r=>({id:r.id,kind:r.kind,label:r.label,artwork:r.artwork,rect:regions.get(r.id)||null,roles:r.roles.map(role=>byRole.get(role)).filter(Boolean),presence:'unobserved',vacant:r.kind==='agent-office'&&!r.roles.length})),notice:plate?'Authored inspection cutaway · presence not observed':'Schematic allocation · cutaway artwork pending'};
+  });
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors};
 })(typeof window==='undefined'?globalThis:window);
