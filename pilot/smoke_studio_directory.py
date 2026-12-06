@@ -59,6 +59,26 @@ def main():
                         # Unauthored vacant office is a text status, no fallback canvas or phantom record.
                         page.locator('#spaceRoom').select_option('office-10');page.wait_for_function("meta?.studio_directory?.current==='office-10'&&!MonolithScene.active()");assert page.locator('#spacePending').is_visible();assert page.locator('#sceneStage').is_hidden();assert page.locator('#spaceDesk').is_hidden();assert 'Reserved vacancy' in page.locator('#spaceNotice').inner_text();page.wait_for_function("!document.getElementById('roomContextCanvas').hidden");assert context.evaluate('(e)=>e.open');assert page.evaluate("(()=>{let c=document.getElementById('roomContextCanvas'),r=meta.studio_directory.overviews['floor-2'].regions.find(r=>r.room==='office-10').rect;return c.width===r[2]&&c.height===r[3]&&Array.from(c.getContext('2d').getImageData(1,1,1,1).data).join(',')===[(r[0]+1)%256,(r[1]+1)%256,98,255].join(',')})()")
                         page.locator('#refreshView').click();page.wait_for_function("meta?.studio_directory?.current==='office-10'&&!document.querySelector('main').inert");page.reload();page.wait_for_function("meta?.studio_directory?.current==='office-10'&&!document.querySelector('main').inert");assert page.locator('#spacePending').is_visible()
+                        # Master 02 uses real backend allocation, never an eleventh specialist.
+                        page.locator('#overviewToggle').click();page.locator('#managementPreviewToggle').click()
+                        management=page.locator('.management-preview')
+                        assert management.is_visible()
+                        assert management.locator('.management-floor .management-bay').count()==10
+                        assert management.locator('.management-director [data-role=lead]').count()==1
+                        assert management.locator('.management-floor [data-role=lead]').count()==0
+                        assert management.locator('.management-floor [data-room=lower-1]').get_by_text('Unassigned reserve',exact=False).is_visible()
+                        assert management.locator('.management-floor [data-room=lower-1] button').count()==0
+                        assert '7 / 10 assigned offices' in management.inner_text()
+                        assert '3 vacant' in management.inner_text()
+                        assert 'lift access unverified' in management.inner_text()
+                        assert not management.get_by_text('meeting room',exact=True).count()
+                        assert page.evaluate("meta.studio_directory.master02.elevator.navigation===false")
+                        management.locator('.management-director [data-role=lead]').click()
+                        assert page.locator('#desk').is_visible() and page.locator('#roleTitle').text_content()=='Lead Developer'
+                        page.locator('#backStudio').click()
+                        page.locator('#managementPreviewToggle').click()
+                        assert not management.is_visible()
+                        page.locator('#overviewToggle').click()
                         # All actual roles remain discoverable, jump directly to resident office across floors.
                         page.locator('#overviewToggle').click();overview=page.locator('#studioOverview');assert overview.locator('.roster-station').count()==8;assert '2 authored room workstation reviews' in overview.inner_text();assert 'Illustrated character' in overview.locator('[data-role="lead"]').inner_text();overview.get_by_role('button',name='Inspect Lead Developer office',exact=True).click();page.wait_for_function("meta?.studio_directory?.current==='office-1'&&MonolithScene.ready()");assert not page.locator('#studioOverview').is_visible();page.locator('#overviewToggle').click();page.locator('#studioOverview').get_by_role('button',name='Inspect Lead Developer office',exact=True).click();assert not page.locator('#studioOverview').is_visible()
                         # Master/floor overview: all actual roles and reserved rooms visible without drill-down.
