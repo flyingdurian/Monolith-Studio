@@ -41,5 +41,16 @@
    return {id:f.id,size:plate?.size||[1000,500],plate,rooms:rooms.map(r=>({id:r.id,kind:r.kind,label:r.label,artwork:r.artwork,rect:regions.get(r.id)||null,roles:r.roles.map(role=>byRole.get(role)).filter(Boolean),presence:'unobserved',vacant:r.kind==='agent-office'&&!r.roles.length})),notice:plate?'Authored inspection cutaway · presence not observed':'Schematic allocation · cutaway artwork pending'};
   });
  }
- root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors};
+
+ // Large-studio management view: allocation and recorded work, never occupancy.
+ function managementComposition(project,directory,overview){
+  if(!directory||directory.project!==project.repo||directory.floors.length!==2)return null;
+  const floors=spatialFloors(project,directory,overview),director=floors.flatMap(f=>f.rooms).filter(r=>r.kind==='director-office');
+  const ordered=floors.map(f=>({...f,offices:f.rooms.filter(r=>r.kind==='agent-office'),shared:f.rooms.filter(r=>r.kind!=='agent-office'&&r.kind!=='director-office')}));
+  if(director.length!==1||ordered.some(f=>f.offices.length!==5))return null;
+  const slots=ordered.flatMap(f=>f.offices),assigned=slots.filter(r=>r.roles.length>0),counts={};
+  for(const room of assigned)for(const s of room.roles)counts[s.state]=(counts[s.state]||0)+1;
+  return {project:project.repo,director:director[0],floors:ordered,capacity:slots.length,assigned:assigned.length,vacant:slots.filter(r=>r.vacant).length,counts,unallocated:overview.stations.filter(s=>!slots.some(r=>r.roles.some(a=>a.role===s.role))&&!director[0].roles.some(a=>a.role===s.role))};
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition};
 })(typeof window==='undefined'?globalThis:window);
