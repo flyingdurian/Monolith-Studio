@@ -39,7 +39,7 @@ class RoomCatalog:
     def __init__(self,path):
         path=Path(path).resolve();root=path.parent;m=json.loads(path.read_text(encoding='utf-8'))
         need(isinstance(m,dict) and {'version','project','capacity','slot_roles','rooms'}<=set(m)<={'version','project','capacity','slot_roles','rooms','overviews','preferred_view'} and m['version']=='1.0','room catalog fields/version')
-        self.project=m['project'];self.capacity=m['capacity'];self.slot_roles=m['slot_roles'];self.packs={};self.by_scene={};self.portals={};self.signage={};self.overviews={};self.preferred_view=m.get('preferred_view','room');need(self.preferred_view in ('room','master'),'catalog preferred view')
+        self.project=m['project'];self.capacity=m['capacity'];self.slot_roles=m['slot_roles'];self.packs={};self.room_pins={};self.by_scene={};self.portals={};self.signage={};self.overviews={};self.preferred_view=m.get('preferred_view','room');need(self.preferred_view in ('room','master'),'catalog preferred view')
         need(isinstance(self.project,str) and self.project!=MONOLITH,'original Monolith headquarters is not replaceable by room catalog')
         need(type(self.capacity) is int and self.capacity in (8,10,12) and (self.project!=PILOT or self.capacity>=10),'approved medium or large capacity required')
         need(isinstance(self.slot_roles,list) and len(self.slot_roles)==self.capacity and all(x is None or isinstance(x,str) for x in self.slot_roles),'exact slot role ledger')
@@ -69,24 +69,53 @@ class RoomCatalog:
                 seen.add(door['to']);bounds.append(door['rect'])
             self.portals[ident]=doors;self.signage[ident]=validate_signs(entry.get('identity',[]),pack)
             total+=sum(len(x) for x in pack.files.values());need(total<=160*1024*1024,'catalog encoded texture budget')
-            self.packs[ident]=pack;self.by_scene[s['id']]=pack
+            self.packs[ident]=pack;self.room_pins[ident]=entry['scene_sha256'];self.by_scene[s['id']]=pack
         overview=m.get('overviews',{})
         need(isinstance(overview,dict) and len(overview)<=2,'floor overview count')
         for floor,entry in overview.items():
-            need(isinstance(floor,str) and re.fullmatch('floor-[12]',floor) and isinstance(entry,dict) and set(entry)=={'directory','scene_sha256','regions'},'overview fields')
+            need(isinstance(floor,str) and re.fullmatch('floor-[12]',floor) and isinstance(entry,dict) and {'directory','scene_sha256','regions'}<=set(entry)<={'directory','scene_sha256','regions','pose_previews'},'overview fields')
             directory=entry['directory'];need(isinstance(directory,str) and re.fullmatch('[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*',directory),'safe overview directory')
             folder=(root/directory).resolve();need(folder.is_relative_to(root) and folder.is_dir(),'overview path')
             need(hashlib.sha256((folder/'scene.json').read_bytes()).hexdigest()==entry['scene_sha256'],'overview manifest pin')
             pack=ScenePack(folder);s=pack.public;check_runtime_pack(pack)
             need(not any(hashlib.sha256(v).hexdigest() in REJECTED_ENVIRONMENT_TEXTURES for v in pack.files.values()),'Rejected ART-H background cannot be repurposed')
             need(pack.project==self.project and s['id'] not in self.by_scene and s.get('review_mode')=='static-internal' and not s['actors'] and not s['walkable'] and not s['navigation']['nodes'] and not s['navigation']['edges'] and not s['hotspots'] and 'review_workstations' not in s and 'review_pose' not in s and 'approval_prop' not in s and 'lead_prop' not in s and not s.get('ambient_layers'),'overview must be static character-free inspection plate')
-            need(len(s['layers'])==1 and preflight(s)['layout_preflight_pass'] and len(s['assets'])==1,'overview must be one complete native plate')
+            need(len(s['layers'])==1 and preflight(s)['layout_preflight_pass'],'overview must be one complete native plate')
             regions=entry['regions'];need(isinstance(regions,list) and 1<=len(regions)<=24,'overview regions');seen=set();bounds=[]
             for region in regions:
                 need(isinstance(region,dict) and set(region)=={'room','rect'} and isinstance(region['room'],str) and region['room'] not in seen and rect(region['rect'],*s['size']),'unique native overview region')
                 need(not any(overlaps(region['rect'],b) for b in bounds),'overview region overlap');seen.add(region['room']);bounds.append(region['rect'])
             total+=sum(len(x) for x in pack.files.values());need(total<=160*1024*1024,'catalog encoded texture budget')
-            self.overviews[floor]=dict(pack=pack,regions=regions);self.by_scene[s['id']]=pack
+            previews=self._validate_previews(entry.get('pose_previews',[]),pack,regions)
+            self.overviews[floor]=dict(pack=pack,regions=regions,pose_previews=previews);self.by_scene[s['id']]=pack
+
+    def _validate_previews(self,previews,pack,regions):
+        """Optional independent overview poses, pinned to a real detailed-room pose.
+        This is identity/placement evidence only, not perceptual identity certification.
+        No room state or physical presence is inferred from the artwork.
+        """
+        need(isinstance(previews,list) and len(previews)<=12,'overview pose preview count')
+        s=pack.public;base=s['layers'][0]['asset'];assets={a['id']:a for a in s['assets']}
+        bounds={r['room']:r['rect'] for r in regions};seen=set();used={base}
+        hashes={hashlib.sha256(pack.files[base]).hexdigest()}
+        for item in previews:
+            need(isinstance(item,dict) and set(item)=={'room','actor','role','detail_scene_sha256','detail_pose_sha256','sprite','foreground'},'overview pose preview fields')
+            room=item['room'];need(isinstance(room,str) and room in bounds and room in self.packs and room not in seen,'overview pose needs one unique authored room on this floor');seen.add(room)
+            detail=self.packs[room];ds=detail.public;pose=ds.get('review_pose');need(pose is not None,'overview pose requires actual independent detailed pose')
+            actor=next((a for a in ds['actors'] if a.get('id',a.get('role'))==pose['actor']),None)
+            need(actor is not None and isinstance(actor.get('role'),str) and item['actor']==pose['actor'] and item['role']==actor['role'],'overview pose actor/role must match detailed identity')
+            need(item['detail_scene_sha256']==self.room_pins[room] and item['detail_pose_sha256']==hashlib.sha256(detail.files[pose['asset']]).hexdigest(),'overview pose requires exact detail manifest and pose pins')
+            detail_hashes={hashlib.sha256(raw).hexdigest() for raw in detail.files.values()}
+            front=item['foreground'];need(isinstance(front,list) and len(front)<=8,'overview foreground layer count')
+            bx,by,bw,bh=bounds[room]
+            for layer in [item['sprite'],*front]:
+                need(isinstance(layer,dict) and set(layer)=={'asset','rect'} and isinstance(layer['asset'],str) and layer['asset'] in assets and rect(layer['rect'],*s['size']),'overview pose native layer fields')
+                ident=layer['asset'];x,y,w,h=layer['rect'];digest=hashlib.sha256(pack.files[ident]).hexdigest()
+                need(bx<=x and by<=y and x+w<=bx+bw and y+h<=by+bh,'overview pose layer must stay within mapped room')
+                need(assets[ident]['size']==[w,h] and ident not in used and digest not in hashes|detail_hashes,'overview pose requires separate native texture bytes')
+                used.add(ident);hashes.add(digest)
+        need(set(assets)==used,'overview contains unbound texture assets')
+        return previews
 
     def program(self,project):
         need(project['repo']==self.project,'catalog project mismatch')
@@ -116,6 +145,8 @@ class RoomCatalog:
         for floor,entry in self.overviews.items():
             need(floor in {f['id'] for f in plan['floors']},'unknown overview floor')
             need({r['room'] for r in entry['regions']}=={r['id'] for r in plan['rooms'] if r['floor']==floor},'overview must map every planned room on its floor exactly once')
+            for pose in entry['pose_previews']:
+                need(roles_for(plan,rooms[pose['room']])==[pose['role']],'overview pose cannot represent a vacant or differently assigned office')
         return plan
 
 
@@ -129,7 +160,7 @@ def directory_view(project,catalog=None,room=None):
         pack=packs.get(r['id']);entries.append(dict(id=r['id'],floor=r['floor'],kind=r['kind'],label=label_for(plan,r,project),roles=roles_for(plan,r),artwork='review-only' if pack else 'pending',scene_id=pack.public['id'] if pack else None,actor_by_role={a['role']:a.get('id',a['role']) for a in pack.public['actors'] if a.get('role')} if pack else {},desk_roles=[a['role'] for a in pack.public.get('review_workstations',[])] if pack else [],companions=[dict(id=a['id'],name=a.get('name',a['id'])) for a in pack.public['actors'] if not a.get('role')] if pack else []))
     current=room or plan['floors'][0]['hub'];need(current in {r['id'] for r in entries},'unknown room for selected project')
     selected=next(r for r in entries if r['id']==current)
-    return dict(project=project['repo'],profile=plan['profile'],agent_capacity=plan['agent_capacity'],configured_agents=plan['configured_agents'],vacant_capacity=plan['vacant_capacity'],director_role=plan['director_role'],floors=plan['floors'],rooms=entries,links=plan['links'],current=current,current_floor=selected['floor'],portals=(catalog.portals.get(current,[]) if catalog else []),artwork_rooms=len(packs),default_view=catalog.preferred_view if catalog else 'room',signage=resolve_signs(catalog.signage.get(current,[]),project,plan) if catalog else [],overviews={f:dict(scene_id=x['pack'].public['id'],asset=x['pack'].public['assets'][0]['id'],size=x['pack'].public['size'],regions=x['regions']) for f,x in catalog.overviews.items()} if catalog else {},physical_layout_verified=False,production_navigation=False,activity_telemetry=False,notice='Room inspection only; pending art is not a physical room or recorded agent activity.'),packs.get(current)
+    return dict(project=project['repo'],profile=plan['profile'],agent_capacity=plan['agent_capacity'],configured_agents=plan['configured_agents'],vacant_capacity=plan['vacant_capacity'],director_role=plan['director_role'],floors=plan['floors'],rooms=entries,links=plan['links'],current=current,current_floor=selected['floor'],portals=(catalog.portals.get(current,[]) if catalog else []),artwork_rooms=len(packs),default_view=catalog.preferred_view if catalog else 'room',signage=resolve_signs(catalog.signage.get(current,[]),project,plan) if catalog else [],overviews={f:dict(scene_id=x['pack'].public['id'],asset=x['pack'].public['layers'][0]['asset'],size=x['pack'].public['size'],regions=x['regions'],pose_previews=x['pose_previews']) for f,x in catalog.overviews.items()} if catalog else {},physical_layout_verified=False,production_navigation=False,activity_telemetry=False,notice='Room inspection only; pending art is not a physical room or recorded agent activity.'),packs.get(current)
 
 
 def scoped_layout(project,pack,program_view):

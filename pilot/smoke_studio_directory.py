@@ -14,6 +14,7 @@ from test_scene import png
 from studio_directory import planned
 from test_review_pose import pose_fixture
 from test_room_interaction import room_pose
+from test_paired_pose import add_paired_pose
 from scene_pack import ScenePack
 
 BASE='http://127.0.0.1:19001'
@@ -27,7 +28,7 @@ def main():
         for floor in ('floor-1','floor-2'):
             plate=write_room(catalog_path.parent,PILOT,'overview-'+floor,actor=False);plate.pop('portals');rooms=[r for r in planned(e.get(PILOT))['rooms'] if r['floor']==floor];plate['regions']=[dict(room=r['id'],rect=[(i%4)*80,(i//4)*80,75,75]) for i,r in enumerate(rooms)];m['overviews'][floor]=plate
             path=catalog_path.parent/plate['directory']/'scene.json';data=json.loads(path.read_bytes());tint=41 if floor=='floor-1' else 98;raw=png(320,320,lambda x,y:bytes((x%256,y%256,tint,255)));(path.parent/'base.png').write_bytes(raw);data['assets'][0]['sha256']=hashlib.sha256(raw).hexdigest();raw=json.dumps(data).encode();path.write_bytes(raw);plate['scene_sha256']=hashlib.sha256(raw).hexdigest()
-        catalog_path.write_text(json.dumps(m));room_pose(catalog_path);catalog=RoomCatalog(catalog_path)
+        catalog_path.write_text(json.dumps(m));room_pose(catalog_path);add_paired_pose(catalog_path,e.get(PILOT));catalog=RoomCatalog(catalog_path)
         # Monolith keeps a different independent scene/pose; no cross-project reuse.
         pose_fixture(root/'monolith');mon=ScenePack(root/'monolith')
         before={r:e.get(r) for r in (MONOLITH,PILOT)}
@@ -62,6 +63,11 @@ def main():
                         page.locator('#overviewToggle').click();overview=page.locator('#studioOverview');assert overview.locator('.roster-station').count()==8;assert '2 authored room workstation reviews' in overview.inner_text();assert 'Illustrated character' in overview.locator('[data-role="lead"]').inner_text();overview.get_by_role('button',name='Inspect Lead Developer office',exact=True).click();page.wait_for_function("meta?.studio_directory?.current==='office-1'&&MonolithScene.ready()");assert not page.locator('#studioOverview').is_visible();page.locator('#overviewToggle').click();page.locator('#studioOverview').get_by_role('button',name='Inspect Lead Developer office',exact=True).click();assert not page.locator('#studioOverview').is_visible()
                         # Master/floor overview: all actual roles and reserved rooms visible without drill-down.
                         page.locator('#overviewToggle').click();assert overview.locator('.spatial-floor').count()==2;assert overview.locator('.floor-space').count()==17;assert overview.locator('[data-vacant=true]').count()==3;assert overview.locator('.roster-station').count()==8;assert overview.locator('.floor-map.authored').count()==2;assert overview.locator('.floor-map.schematic').count()==0;page.wait_for_function("Array.from(document.querySelectorAll('.floor-map img')).length===2&&Array.from(document.querySelectorAll('.floor-map img')).every(i=>i.complete&&i.naturalWidth===320)");assert page.evaluate("document.querySelector('[data-floor=floor-2]').getBoundingClientRect().top>=document.querySelector('[data-floor=floor-1]').getBoundingClientRect().bottom");assert overview.locator('[data-role=lead] small').is_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert 'Presence' in overview.inner_text() or 'presence' in overview.inner_text();assert 'view=master' in page.url
+                        # Explicit paired-art toggle; no preview by default, no partial layer on failed load.
+                        assert page.locator('#overviewPosePreview').is_visible();assert overview.locator('.floor-pose-layer').count()==0
+                        fail=BASE+'/scene-assets/room-overview-floor-1/overview-foreground?'+urlencode({'project':PILOT});page.route(fail,lambda route:route.abort());page.locator('#overviewPosePreview').click();page.wait_for_function("document.getElementById('studioOverview').innerText.includes('Character comparison unavailable')");assert overview.locator('.floor-pose-layer').count()==0;page.unroute(fail)
+                        page.locator('#overviewPosePreview').click();page.locator('#overviewPosePreview').click();page.wait_for_function("document.querySelector('.floor-pose-preview')&&!document.querySelector('.floor-pose-preview').hidden");assert overview.locator('.floor-pose-layer').count()==2;assert overview.locator('[data-pose-asset=overview-sprite]').is_visible();assert overview.locator('[data-pose-asset=overview-foreground]').is_visible();assert page.evaluate("document.querySelector('[data-pose-asset=overview-foreground]').previousElementSibling.dataset.poseAsset==='overview-sprite'");assert 'not observed presence' in overview.inner_text();assert page.request.get(BASE+'/scene-assets/room-overview-floor-1/overview-sprite?'+urlencode({'project':MONOLITH})).status==404
+                        page.locator('#overviewPosePreview').click();assert overview.locator('.floor-pose-layer').count()==0
                         page.locator('[data-floor-choice=floor-2]').click();assert overview.locator('.spatial-floor').count()==1;assert overview.locator('.roster-station').count()==2;assert 'view=floor-2' in page.url;page.reload();page.wait_for_function("overviewMode&&masterFloor==='floor-2'&&document.querySelectorAll('.spatial-floor').length===1");page.locator('[data-floor-choice=all]').click();assert overview.locator('.spatial-floor').count()==2;overview.locator('[data-space=office-1]').click();page.wait_for_function("!overviewMode&&meta?.studio_directory?.current==='office-1'&&MonolithScene.ready()");assert 'view=' not in page.url;assert all(page.request.get(BASE+'/scene-assets/room-overview-'+floor+'/base?'+urlencode({'project':MONOLITH})).status==404 for floor in ('floor-1','floor-2'))
                         # Fail a room response after a delay: previous scene hidden until response,
                         # then exact prior room restored. Browser should not expose previous controls.
@@ -82,6 +88,7 @@ def main():
             finally:server.shutdown();thread.join(timeout=5)
         assert {r:e.get(r) for r in (MONOLITH,PILOT)}==before;e.db.close()
     print('Room directory fixture: exact two-floor native scenes, selected textures only, reciprocal doorway and desk records, vacant/pending rooms, reload/failure recovery, isolated tabs/projects, mobile, unchanged records passed')
+    print('Paired overview pose fixture: manual opt-in, atomic load failure, foreground order, scope and clean restoration passed')
     print('In-room stationary pose fixture: native pixel occlusion, exact standing restoration, reset on room switch, exact floor-context crop, no invented room artwork passed')
     print('Master and floor overview fixture: all 17 rooms/8 roles, 3 vacancies, two scoped cutaway plates, stacked layout, visible character-art evidence, exact sign patch/dynamic replacement, bookmark restore, room jump, mobile and unchanged records passed')
 if __name__=='__main__':main()
