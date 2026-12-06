@@ -77,6 +77,17 @@ def main():
                         page.unroute(blocked);chair.click();page.wait_for_function("document.querySelector('.master02-patch')&&!document.querySelector('.master02-patch').hidden")
                         assert chair.get_attribute('aria-pressed')=='true'
                         assert master.locator('.master02-patch').evaluate('(i)=>[i.naturalWidth,i.naturalHeight]')==[280,188]
+                        native=master.locator('.master02-native canvas');assert native.is_visible()
+                        assert native.evaluate('(c)=>[c.width,c.height]')==[280,188]
+                        assert native.evaluate('(c)=>Array.from(c.getContext("2d").getImageData(11,100,1,1).data)')==[220,80,20,255]
+                        assert native.evaluate('(c)=>Array.from(c.getContext("2d").getImageData(60,40,1,1).data)')==[15,25,35,255]
+                        fail_layer=BASE+'/master02-assets/slice-glass?'+urlencode({'project':PILOT})
+                        page.route(fail_layer,lambda route:route.abort())
+                        master.get_by_role('button',name='Layered empty bay',exact=True).click()
+                        page.wait_for_function("document.querySelector('.master02-reference').innerText.includes('Comparison unavailable')")
+                        assert master.locator('.master02-patch').count()==0 and not native.is_visible()
+                        page.unroute(fail_layer);chair.click();page.wait_for_function("document.querySelector('.master02-patch')&&!document.querySelector('.master02-patch').hidden")
+
                         original.click();assert master.locator('.master02-patch').count()==0
                         assert 'view=management' in page.url
                         page.reload();page.wait_for_function("managementPreview&&overviewMode&&document.querySelector('.master02-base')&&!document.querySelector('.master02-base').hidden")

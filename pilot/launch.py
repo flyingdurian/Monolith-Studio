@@ -136,7 +136,7 @@ def verified_release(args):
     """
     if not getattr(args,'review_bundle',False):return None
     root=ROOT.parent
-    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
+    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or getattr(args,'master02_layer01',None) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
         raise ValueError('Verified review requires the packaged offline scene and no registry override')
     spec=importlib.util.spec_from_file_location('_monolith_review_verifier',root/'run_review.py')
     if spec is None or spec.loader is None:raise ValueError('Missing review verifier')
@@ -148,15 +148,15 @@ def verified_release(args):
     return identity
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');a.add_argument('--master02-layer01',type=Path,help='Exact independently verified ART-MASTER-LAYER-01 runtime directory');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
     release=verified_release(args)
-    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None)
-    if master_slice and not master_source:raise ValueError('Master 02 slice requires approved source')
+    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None);master_layer01=getattr(args,'master02_layer01',None)
+    if (master_slice or master_layer01) and not master_source:raise ValueError('Master 02 slice requires approved source')
     if master_source and (not args.offline or release is not None or args.registered_review or args.atelier_preview):raise ValueError('Master 02 requires explicit standalone offline diagnostic')
-    master_review=Master02Review(master_source,master_slice) if master_source else None
+    master_review=Master02Review(master_source,master_slice,master_layer01) if master_source else None
     if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
     atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
     catalogs={}

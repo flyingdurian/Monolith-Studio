@@ -132,13 +132,18 @@ class Master02Review:
     No character/role asset or live activity is implied by a chair-only proof.
     """
     project=PROJECT
-    def __init__(self,source_path,slice_manifest=None):
+    def __init__(self,source_path,slice_manifest=None,layer01=None):
+        require(not (slice_manifest and layer01),'choose raw slice or exact prepared layer-01, not both')
         from io import BytesIO
         raw=source_bytes(source_path)
         self.files={'approved-base':raw}
         self.public=dict(project=PROJECT,version='master-02-review-1',size=list(SIZE),
                          source_sha256=SOURCE_SHA,base='approved-base',slice=None,
                          activity_telemetry=False,production_navigation=False)
+        if layer01 is not None:
+            from master02_layer01 import load_layer01
+            files,public=load_layer01(layer01)
+            self.files.update(files);self.public['slice']=public
         if slice_manifest is not None:
             path=Path(slice_manifest).resolve();manifest=json.loads(path.read_text(encoding='utf-8'))
             result=validate_slice(path.parent,manifest,source_path)

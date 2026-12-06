@@ -107,4 +107,23 @@ class Master02Pixels(unittest.TestCase):
                 self.assertEqual(req('/master02-assets/unknown',p)[0],404)
             finally:reset.tearDown()
 
+    def test_prepared_layer_transport_is_exact_and_stdlib_only(self):
+        import master02_layer01 as prepared
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source,manifest,sha,rgb=write_fixture(root)
+            with patch.multiple(master02,SOURCE_SHA=sha,SOURCE_RGB_SHA=rgb):
+                result=master02.validate_slice(root,json.loads(manifest.read_text()),source)
+                result['empty'].save(root/'empty.png')
+                master02.occupied_preview(result,[10,100,30,30]).convert('RGB').save(root/'chair-only.png')
+                proofs={key:(name,master02.digest((root/name).read_bytes())) for key,name in [('empty','empty.png'),('chair','chair-only.png')]}
+                with patch.multiple(prepared,SOURCE_SHA=sha,MANIFEST_SHA=master02.digest(manifest.read_bytes()),PROOFS=proofs),patch.dict('sys.modules',{'PIL':None}):
+                    review=master02.Master02Review(source,layer01=root)
+                    self.assertEqual(review.view(master02.PROJECT)['slice']['delivery_sha256'],prepared.DELIVERY_SHA)
+                    self.assertEqual(len(review.files),9)
+                    self.assertEqual(review.asset(master02.PROJECT,'slice-glass'),(root/'glass.png').read_bytes())
+                    self.assertIsNone(review.asset('other/project','slice-glass'))
+                    with self.assertRaises(ValueError):master02.Master02Review(source,manifest,root)
+                    (root/'glass.png').write_bytes(b'wrong')
+                    with self.assertRaises(ValueError):master02.Master02Review(source,layer01=root)
+
 if __name__=='__main__':unittest.main()
