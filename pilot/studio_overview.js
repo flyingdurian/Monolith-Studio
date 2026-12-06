@@ -52,5 +52,19 @@
   for(const room of assigned)for(const s of room.roles)counts[s.state]=(counts[s.state]||0)+1;
   return {project:project.repo,director:director[0],floors:ordered,capacity:slots.length,assigned:assigned.length,vacant:slots.filter(r=>r.vacant).length,counts,unallocated:overview.stations.filter(s=>!slots.some(r=>r.roles.some(a=>a.role===s.role))&&!director[0].roles.some(a=>a.role===s.role))};
  }
- root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition};
+ // Master-02 uses the scoped backend allocation; no new role or movement.
+ function master02Composition(project,directory,overview){
+  const old=managementComposition(project,directory,overview),m=directory?.master02;
+  if(!old||!m||m.project!==project.repo||m.version!=='master-02'||m.capacity!==10)return null;
+  const rooms=new Map(old.floors.flatMap(f=>f.rooms).map(r=>[r.id,r]));
+  const mapped=Object.values(m.bays).filter(Boolean);
+  if(mapped.length!==10||new Set(mapped).size!==10||mapped.some(id=>rooms.get(id)?.kind!=='agent-office')||rooms.get(m.bays['lead-top'])?.roles[0]?.role!=='lead')return null;
+  const roomFor=(id,key)=>id?{...rooms.get(id),physicalBay:key}:{id:key,label:'Flex workstation',roles:[],vacant:false,flex:true,physicalBay:key};
+  const monitor=state=>state==='blocked'?'blocked':state==='review'||state==='decision'?'review':state==='working'?'reported-work':state==='stale'?'stale':'neutral';
+  const bay=(key)=>{const r=roomFor(m.bays[key],key);return {...r,monitor:monitor(r.roles[0]?.state),presence:'unobserved'}};
+  const lead=bay('lead-top');
+  const floors=['lower','upper'].map((name,i)=>({id:'floor-'+(i+1),offices:Array.from({length:5},(_,j)=>bay(name+'-'+(j+1))),shared:Object.entries(m.facilities).filter(([key])=> (i===0?['lower-hub','reception','kitchen','vending']:['upper-hub','lounge','gaming']).includes(key)).map(([key,id])=>({id:id||key,label:key.replaceAll('-',' '),unmapped:!id}))}));
+  return {...old,lead,floors,master02:true,physicalWorkstations:11,elevator:m.elevator};
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition};
 })(typeof window==='undefined'?globalThis:window);

@@ -10,6 +10,7 @@ from scene_pack import ScenePack,rect
 from art_decisions import check_runtime_pack,REJECTED_ENVIRONMENT_TEXTURES
 from environment_preflight import preflight
 from studio_identity import validate_signs,resolve_signs
+from master02 import master_layout
 
 PILOT='flyingdurian/stickman-vancouver'
 MONOLITH='flyingdurian/Monolith-Studio'
@@ -160,7 +161,7 @@ def directory_view(project,catalog=None,room=None):
         pack=packs.get(r['id']);entries.append(dict(id=r['id'],floor=r['floor'],kind=r['kind'],label=label_for(plan,r,project),roles=roles_for(plan,r),artwork='review-only' if pack else 'pending',scene_id=pack.public['id'] if pack else None,actor_by_role={a['role']:a.get('id',a['role']) for a in pack.public['actors'] if a.get('role')} if pack else {},desk_roles=[a['role'] for a in pack.public.get('review_workstations',[])] if pack else [],companions=[dict(id=a['id'],name=a.get('name',a['id'])) for a in pack.public['actors'] if not a.get('role')] if pack else []))
     current=room or plan['floors'][0]['hub'];need(current in {r['id'] for r in entries},'unknown room for selected project')
     selected=next(r for r in entries if r['id']==current)
-    return dict(project=project['repo'],profile=plan['profile'],agent_capacity=plan['agent_capacity'],configured_agents=plan['configured_agents'],vacant_capacity=plan['vacant_capacity'],director_role=plan['director_role'],floors=plan['floors'],rooms=entries,links=plan['links'],current=current,current_floor=selected['floor'],portals=(catalog.portals.get(current,[]) if catalog else []),artwork_rooms=len(packs),default_view=catalog.preferred_view if catalog else 'room',signage=resolve_signs(catalog.signage.get(current,[]),project,plan) if catalog else [],overviews={f:dict(scene_id=x['pack'].public['id'],asset=x['pack'].public['layers'][0]['asset'],size=x['pack'].public['size'],regions=x['regions'],pose_previews=x['pose_previews']) for f,x in catalog.overviews.items()} if catalog else {},physical_layout_verified=False,production_navigation=False,activity_telemetry=False,notice='Room inspection only; pending art is not a physical room or recorded agent activity.'),packs.get(current)
+    return dict(project=project['repo'],master02=master_layout(plan),profile=plan['profile'],agent_capacity=plan['agent_capacity'],configured_agents=plan['configured_agents'],vacant_capacity=plan['vacant_capacity'],director_role=plan['director_role'],floors=plan['floors'],rooms=entries,links=plan['links'],current=current,current_floor=selected['floor'],portals=(catalog.portals.get(current,[]) if catalog else []),artwork_rooms=len(packs),default_view=catalog.preferred_view if catalog else 'room',signage=resolve_signs(catalog.signage.get(current,[]),project,plan) if catalog else [],overviews={f:dict(scene_id=x['pack'].public['id'],asset=x['pack'].public['layers'][0]['asset'],size=x['pack'].public['size'],regions=x['regions'],pose_previews=x['pose_previews']) for f,x in catalog.overviews.items()} if catalog else {},physical_layout_verified=False,production_navigation=False,activity_telemetry=False,notice='Room inspection only; pending art is not a physical room or recorded agent activity.'),packs.get(current)
 
 
 def scoped_layout(project,pack,program_view):
