@@ -55,7 +55,7 @@
  // Master-02 uses the scoped backend allocation; no new role or movement.
  function master02Composition(project,directory,overview){
   const old=managementComposition(project,directory,overview),m=directory?.master02;
-  if(!old||!m||m.project!==project.repo||m.version!=='master-02'||m.capacity!==10)return null;
+  if(!old||!m||m.project!==project.repo||!['master-02','master-03'].includes(m.version)||m.capacity!==10)return null;
   const rooms=new Map(old.floors.flatMap(f=>f.rooms).map(r=>[r.id,r]));
   const mapped=Object.values(m.bays).filter(Boolean);
   if(mapped.length!==10||new Set(mapped).size!==10||mapped.some(id=>rooms.get(id)?.kind!=='agent-office')||rooms.get(m.bays['lead-top'])?.roles[0]?.role!=='lead')return null;

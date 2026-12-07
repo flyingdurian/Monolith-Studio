@@ -20,6 +20,7 @@ from atelier_preview import AtelierPreview, ART_G_LAYERS
 from studio_directory import RoomCatalog,directory_view,scoped_layout
 from master02 import Master02Review
 from master02_placement import Placement02Review
+from master03_review import Master03Review
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
@@ -30,6 +31,9 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
     if master02_review and (not offline or release_identity is not None or atelier is not None):
         raise ValueError('Master 02 requires explicit standalone offline diagnostic')
     if master02_review:engine.get(master02_review.project)
+    def visual_directory(directory):
+        project_directory=getattr(master02_review,'project_directory',None)
+        return project_directory(directory) if project_directory else directory
     if atelier and any(k in atelier.files for k in ART_G_LAYERS) and not offline:
         raise ValueError("ART-G comparison is offline review only")
     identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
@@ -95,6 +99,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
                 directory=None
                 if master02_review and len(parts)==3 and scopes and active==master02_review.project and parts[2].startswith('seated-'):
                     with engine.lock:directory,_=directory_view(engine.view(active),catalogs.get(active))
+                    directory=visual_directory(directory)
                 content=master02_review.asset(active,parts[2],directory) if master02_review and len(parts)==3 and scopes else None
                 return response(content,'200 OK','image/png') if content is not None else response({'error':'Not found'},'404 Not Found')
             if path.startswith('/scene-assets/'): 
@@ -118,6 +123,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
                         if directory is not None:pack=selected
                     elif rooms:raise ValueError('Project has no room directory')
                     layout=scoped_layout(p,pack,directory) if directory else requirements(p,pack.public if pack else None,preview)
+                    directory=visual_directory(directory)
                     return response(dict(offline=offline,release_identity=identity,atelier_preview=preview,studio_directory=directory,master02_review=master02_review.view(active,directory) if master02_review else None,studio_layout=layout,workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=pack.public if pack else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
@@ -140,7 +146,7 @@ def verified_release(args):
     """
     if not getattr(args,'review_bundle',False):return None
     root=ROOT.parent
-    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or getattr(args,'master02_layer01',None) or getattr(args,'master02_screens_r2',None) or getattr(args,'master02_seated',None) or getattr(args,'master02_seated_sha',None) or getattr(args,'master02_seated_support',None) or getattr(args,'master02_placement',None) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
+    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or getattr(args,'master02_layer01',None) or getattr(args,'master02_screens_r2',None) or getattr(args,'master02_seated',None) or getattr(args,'master02_seated_sha',None) or getattr(args,'master02_seated_support',None) or getattr(args,'master02_placement',None) or getattr(args,'master03_seated',None) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
         raise ValueError('Verified review requires the packaged offline scene and no registry override')
     spec=importlib.util.spec_from_file_location('_monolith_review_verifier',root/'run_review.py')
     if spec is None or spec.loader is None:raise ValueError('Missing review verifier')
@@ -152,16 +158,17 @@ def verified_release(args):
     return identity
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');a.add_argument('--master02-layer01',type=Path,help='Exact independently verified ART-MASTER-LAYER-01 runtime directory');a.add_argument('--master02-screens-r2',type=Path,help='Exact verified neutral screen review, no chair');a.add_argument('--master02-seated',type=Path,help='Explicit combined seated state review manifest');a.add_argument('--master02-seated-sha',help='Exact manifest SHA256');a.add_argument('--master02-seated-support',type=Path,help='Exact lower-2 empty and screen support, no seated states');a.add_argument('--master02-placement',type=Path,help='Exact approved ART-PLACEMENT-02 archive; offline benchmark, no role binding');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');a.add_argument('--master02-layer01',type=Path,help='Exact independently verified ART-MASTER-LAYER-01 runtime directory');a.add_argument('--master02-screens-r2',type=Path,help='Exact verified neutral screen review, no chair');a.add_argument('--master02-seated',type=Path,help='Explicit combined seated state review manifest');a.add_argument('--master02-seated-sha',help='Exact manifest SHA256');a.add_argument('--master02-seated-support',type=Path,help='Exact lower-2 empty and screen support, no seated states');a.add_argument('--master02-placement',type=Path,help='Exact approved ART-PLACEMENT-02 archive; offline benchmark, no role binding');a.add_argument('--master03-seated',type=Path,help='Exact ART-MASTER-SEATED-03 archive; offline role-bound review');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
     release=verified_release(args)
-    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None);master_layer01=getattr(args,'master02_layer01',None);master_screens=getattr(args,'master02_screens_r2',None);master_seated=getattr(args,'master02_seated',None);master_seated_sha=getattr(args,'master02_seated_sha',None);master_support=getattr(args,'master02_seated_support',None);placement=getattr(args,'master02_placement',None)
+    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None);master_layer01=getattr(args,'master02_layer01',None);master_screens=getattr(args,'master02_screens_r2',None);master_seated=getattr(args,'master02_seated',None);master_seated_sha=getattr(args,'master02_seated_sha',None);master_support=getattr(args,'master02_seated_support',None);placement=getattr(args,'master02_placement',None);master03=getattr(args,'master03_seated',None)
+    if master03 and (placement or master_source or master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support):raise ValueError('Master03 cannot mix prior master assets')
     if placement and (master_source or master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support):raise ValueError('Placement baseline cannot mix prior master assets')
     if (master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support) and not master_source:raise ValueError('Master 02 slice requires approved source')
-    if (master_source or placement) and (not args.offline or release is not None or args.registered_review or args.atelier_preview):raise ValueError('Master 02 requires explicit standalone offline diagnostic')
-    master_review=Placement02Review(placement) if placement else Master02Review(master_source,master_slice,master_layer01,master_screens,master_seated,master_seated_sha,master_support) if master_source else None
+    if (master_source or placement or master03) and (not args.offline or release is not None or args.registered_review or args.atelier_preview):raise ValueError('Master 02 requires explicit standalone offline diagnostic')
+    master_review=Master03Review(master03) if master03 else Placement02Review(placement) if placement else Master02Review(master_source,master_slice,master_layer01,master_screens,master_seated,master_seated_sha,master_support) if master_source else None
     if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
     atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
     catalogs={}
