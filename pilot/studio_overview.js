@@ -77,5 +77,40 @@
   if(!room||room.flex||room.vacant||room.id!==pack.room||room.roles.length!==1||room.roles[0].role!==pack.role)return null;
   return {station:room.roles[0],suggestion:seatedSuggestion(room.roles[0])};
  }
- root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding};
+
+ // Director console: recorded work and suggested manual routing, never chat presence.
+ function directorConsole(project,overview,directory){
+  const roles=project.roles||{},tasks=project.tasks||[],agents=(overview?.stations||[]).filter(s=>s.role!=='director'&&Object.prototype.hasOwnProperty.call(roles,s.role));
+  const counts={};for(const a of agents)counts[a.state]=(counts[a.state]||0)+1;
+  const actions=[],seen=new Set();
+  for(const x of project.briefing||[]){
+   const t=tasks.find(t=>t.id===x.task),kind=x.kind;
+   if(!['activate','blocked','reported_blocker','lead_review','approval_request'].includes(kind)||x.acknowledged)continue;
+   if(kind==='activate'&&(!t?.eligible||t.stale))continue;
+   const target=['blocked','reported_blocker','lead_review'].includes(kind)&&roles.lead?'lead':kind==='approval_request'?'director':x.role;
+   if(!Object.prototype.hasOwnProperty.call(roles,target))continue;
+   const k=target+'|'+String(x.task||x.id)+'|'+(['blocked','reported_blocker'].includes(kind)?'blocker':kind);
+   if(seen.has(k))continue;seen.add(k);
+   actions.push({id:String(x.id),kind,target,task:x.task||null,detail:String(x.detail||''),url:x.url||null,stale:!!t?.stale});
+  }
+  const priority={approval_request:0,reported_blocker:1,blocked:1,lead_review:2,activate:3};
+  actions.sort((a,b)=>priority[a.kind]-priority[b.kind]);
+  const d=directory?.project===project.repo?directory:null;
+  return {project:project.repo,agents,counts,capacity:d?.agent_capacity??null,vacant:d?.vacant_capacity??null,actions,recent:evidencePage(project.records,'','all',0,6).rows,receipts:(project.director_dispatch_receipts||[]).slice(-10).reverse(),freshness:project.sync||project.captured||null,syncError:project.sync_error||null};
+ }
+ function chatDestination(value){
+  try{const u=new URL(value);return u.protocol==='https:'&&['chatgpt.com','chat.openai.com'].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&/\/c\/[A-Za-z0-9-]+\/?$/.test(u.pathname)?u.href:null}catch{return null}
+ }
+ function directorPrompt(project,role,instruction,action=null){
+  if(role==='director'||!Object.prototype.hasOwnProperty.call(project.roles||{},role))return null;
+  const text=String(instruction||'').trim();if(!text||text.length>4000)return null;
+  const evidence=action?.url;let source='';
+  try{const u=new URL(evidence);if(u.protocol==='https:'&&u.hostname==='github.com'&&u.pathname.startsWith('/'+project.repo+'/'))source=u.href}catch{}
+  const lines=['Project: '+project.name,'Repository: https://github.com/'+project.repo,'Recipient: '+project.roles[role],
+   'Director instruction: '+text];
+  if(action&&action.target===role){if(action.task)lines.push('Recorded work order: '+action.task);if(source)lines.push('Exact source: '+source);lines.push('Recorded observation (verify before acting): '+action.detail.slice(0,800))}
+  lines.push('Verify your latest canonical role checkpoint and relevant evidence. Do not duplicate completed or active work, fabricate activity, spend, merge, or claim creative acceptance. Report actual result, blocker, next action and any required human handoff in the canonical project record.');
+  return lines.join('\n');
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt};
 })(typeof window==='undefined'?globalThis:window);

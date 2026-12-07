@@ -144,6 +144,18 @@ class CoordinationStudio(Studio):
         p['briefing'] += [s for s in p.get('signals',{}).values() if not s['acknowledged']]
         return p
     def action(self,repo,a):
+        if a.get('op')=='director_dispatch_receipt':
+            # Explicit human acknowledgement; no task state, activation or approval mutation.
+            with self.lock,self.db:
+                p=self.get(repo);role=a.get('role');prompt=a.get('prompt')
+                if not isinstance(role,str) or role=='director' or role not in p['roles'] or not isinstance(prompt,str) or not prompt.strip() or len(prompt)>12000:raise ValueError('Invalid scoped manual dispatch receipt')
+                key=hashlib.sha256((repo+'\\0'+role+'\\0'+prompt).encode()).hexdigest()
+                receipts=p.setdefault('director_dispatch_receipts',[])
+                if not any(r['id']==key for r in receipts):
+                    receipts.append(dict(id=key,role=role,prompt=prompt,at=NOW(),state='director-reported-sent'))
+                    p['director_dispatch_receipts']=receipts[-100:]
+                    self.save(p);self.event(repo,'director manual dispatch',role+' prompt reported sent; execution unknown')
+                return
         if a.get('op')=='configure_prefixes':
             with self.lock,self.db:
                 p=self.get(repo);m=a.get('prefixes')

@@ -62,3 +62,11 @@ assert.equal(seatedBinding({repo:'a/b'},bound,pack).suggestion,'blocked');
 assert.equal(seatedBinding({repo:'other/repo'},bound,pack),null);
 assert.equal(seatedBinding({repo:'a/b'},bound,{...pack,role:'lead'}),null);
 console.log('Combined seated-state suggestions: recorded status only; exact role/bay/source binding.');
+
+const {directorConsole,chatDestination,directorPrompt}=require('./studio_overview.js');
+const consoleProject={repo:'a/b',name:'Studio',roles:{lead:'Lead',art:'Art',director:'Director'},tasks:[{id:'a',role:'art',eligible:false},{id:'b',role:'art',eligible:true}],briefing:[{id:'x',kind:'activate',task:'a',role:'art'},{id:'y',kind:'blocked',task:'a',role:'art',detail:'Reported blocker',url:'https://github.com/a/b/issues/1'},{id:'z',kind:'activate',task:'b',role:'art',detail:'Ready'}],records:[],director_dispatch_receipts:[]};
+const dashboard=directorConsole(consoleProject,{stations:[{role:'art',state:'blocked'},{role:'lead',state:'unknown'},{role:'director',state:'unknown'}]},{project:'a/b',agent_capacity:10,vacant_capacity:8});
+assert.equal(dashboard.agents.length,2);assert.equal(dashboard.counts.blocked,1);assert.equal(dashboard.actions.length,2);assert.equal(dashboard.actions[0].target,'lead');assert.equal(dashboard.vacant,8);
+assert.equal(chatDestination('https://chatgpt.com/c/abc-123'),'https://chatgpt.com/c/abc-123');assert.equal(chatDestination('https://example.com/c/abc'),null);assert.equal(chatDestination('https://chatgpt.com.evil.test/c/abc'),null);
+assert.equal(directorPrompt(consoleProject,'director','Test'),null);assert.equal(directorPrompt(consoleProject,'art',''),null);assert(directorPrompt(consoleProject,'lead','Resolve blocker',dashboard.actions[0]).includes('https://github.com/a/b/issues/1'));assert(!directorPrompt(consoleProject,'lead','Resolve blocker',{...dashboard.actions[0],url:'https://github.com/other/repo/issues/1'}).includes('other/repo'));
+console.log('Director console: truthful recorded counts, eligible routing, project evidence and safe conversation destinations passed');
