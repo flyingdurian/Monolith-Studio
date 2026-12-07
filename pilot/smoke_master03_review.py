@@ -54,6 +54,19 @@ def main():
                         assert patch.count()==0 and selector.input_value()==''
                         assert page.request.get(BASE+'/master02-assets/seated-state-focused?'+urlencode({'project':MONOLITH})).status==404
                         assert page.request.get(BASE+'/master02-assets/seated-state-blocked?'+urlencode({'project':PILOT})).status==404
+                        assert page.get_by_role('navigation',name='Studio navigation').is_visible()
+                        assert page.get_by_role('complementary',name='Studio status and recent activity').is_visible()
+                        queue=page.get_by_role('region',name='Manual Director prompt queue')
+                        queue.get_by_role('textbox',name='Director instruction').fill('Verify current evidence and report the next action.')
+                        queue.locator('[data-directive-recipient=lead]').check()
+                        queue.locator('[data-directive-recipient=art]').check()
+                        queue.get_by_role('button',name='Prepare selected recipients').click()
+                        assert queue.get_by_role('button',name='Copy prompt',exact=True).count()==2
+                        assert queue.get_by_role('button',name='Record manually sent',exact=True).count()==2
+                        assert 'No submissions made' in queue.inner_text()
+                        assert not page.evaluate("p.director_dispatch_receipts?.length||0")
+                        queue.get_by_role('textbox',name='Director instruction').fill('Changed instructions')
+                        assert queue.get_by_role('button',name='Copy prompt',exact=True).count()==0
                         assert not errors,errors
                     finally:browser.close()
             finally:server.shutdown();thread.join(timeout=5)

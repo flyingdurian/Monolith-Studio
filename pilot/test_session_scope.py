@@ -31,3 +31,22 @@ class Scope(unittest.TestCase):
   p,m=test_reset.PILOT,test_reset.MONOLITH
   before=self.e.get(p);self.assertEqual(self.req('/api/action',p,{'repo':m,'op':'seen'})[0],400);self.assertEqual(self.req('/api/action',m,{'repo':m,'op':'seen'},False)[0],403)
   self.assertEqual(self.req('/api/action',m,{'repo':m,'op':'seen'})[0],200);self.assertEqual(self.e.get(p),before);self.assertIsNone(self.req('/api/director-handoff',p)[1]);self.assertEqual(self.req('/api/art-registry',p)[1]['project'],p)
+
+ def test_manual_director_dispatch_receipt_is_scoped_and_idempotent(self):
+  p,m=test_reset.PILOT,test_reset.MONOLITH
+  before=self.e.get(p);other=self.e.get(m)
+  data={'repo':p,'op':'director_dispatch_receipt','role':'lead','prompt':'Verify current canonical evidence before continuing.'}
+  self.assertEqual(self.req('/api/action',m,data)[0],400)
+  self.assertEqual(self.req('/api/action',p,data,False)[0],403)
+  self.assertEqual(self.req('/api/action',p,{**data,'role':'director'})[0],400)
+  self.assertEqual(self.req('/api/action',p,{**data,'role':'unknown'})[0],400)
+  self.assertEqual(self.req('/api/action',p,data)[0],200)
+  self.assertEqual(self.req('/api/action',p,data)[0],200)
+  after=self.e.get(p)
+  self.assertEqual(after['tasks'],before['tasks'])
+  self.assertEqual(after['roles'],before['roles'])
+  self.assertEqual(self.e.get(m),other)
+  receipts=self.req('/api/view',p)[1]['project']['director_dispatch_receipts']
+  self.assertEqual(len(receipts),1)
+  self.assertEqual(receipts[0]['state'],'director-reported-sent')
+  self.assertEqual(receipts[0]['prompt'],data['prompt'])
