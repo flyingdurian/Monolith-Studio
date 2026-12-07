@@ -70,4 +70,5 @@ jobs:
           python smoke_review_workstations.py
           python smoke_review_pose.py
           python smoke_studio_directory.py
+          python smoke_master03_review.py
           python smoke_empty_office_pose.py

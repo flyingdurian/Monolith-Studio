@@ -52,7 +52,7 @@ class Master03Review:
         if not isinstance(directory,dict) or directory.get('project')!=PROJECT:return directory
         m=directory.get('master02') or {}
         if m.get('version')!='master-02' or m.get('source_sha256')!=SOURCE_SHA:return directory
-        d=deepcopy(directory);d['master02'].update(version='master-03',source_sha256=MASTER_SHA)
+        d=deepcopy(directory);d['master02'].update(version='master-03',source_sha256=self.public['source_sha256'])
         return d
     def bound(self,directory):
         return isinstance(directory,dict) and (directory.get('master02') or {}).get('version')=='master-03' and binding_matches(self.public['seated'],directory)
