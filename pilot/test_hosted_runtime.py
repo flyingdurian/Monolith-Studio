@@ -88,4 +88,17 @@ class Hosted(unittest.TestCase):
         self.store.transact=fail
         code,value,_=self.req('/api/view')
         self.assertEqual(code,503);self.assertNotIn('dsn',str(value))
+    def test_postgres_explicit_ca_and_no_tls_downgrade(self):
+        from unittest.mock import patch,Mock
+        from hosted_runtime import postgres_store
+        from types import SimpleNamespace
+        ca=Path(self.tmp.name)/'fixture-ca.pem';ca.write_text('fixture only')
+        driver=SimpleNamespace(connect=Mock(return_value='fixture-connection'))
+        dsn='postgresql://example.invalid/fixture?sslmode=disable'
+        with patch.dict('sys.modules',{'psycopg':driver,'certifi':SimpleNamespace(where=lambda:str(ca))}):
+            store=postgres_store(dsn)
+            self.assertEqual(store.connect(),'fixture-connection')
+            driver.connect.assert_called_once_with(dsn,connect_timeout=5,sslmode='verify-full',sslrootcert=str(ca))
+        with patch.dict('sys.modules',{'psycopg':driver,'certifi':SimpleNamespace(where=lambda:str(ca)+'.missing')}):
+            with self.assertRaisesRegex(ValueError,'TLS root bundle unavailable'):postgres_store(dsn)
 if __name__=='__main__':unittest.main()

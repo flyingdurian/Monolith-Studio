@@ -42,8 +42,13 @@ class PostgresStore:
 
 def postgres_store(dsn):
     if not dsn:raise ValueError('Database is required')
-    import psycopg
-    return PostgresStore(lambda:psycopg.connect(dsn,connect_timeout=5,sslmode='verify-full',sslrootcert='system'))
+    import psycopg, certifi
+    # Binary libpq may resolve a system trust path absent from serverless images.
+    # An explicit packaged Mozilla CA bundle preserves certificate and hostname checks.
+    from pathlib import Path
+    ca=certifi.where()
+    if not Path(ca).is_file():raise ValueError('Packaged TLS root bundle unavailable')
+    return PostgresStore(lambda:psycopg.connect(dsn,connect_timeout=5,sslmode='verify-full',sslrootcert=ca))
 
 def export_snapshot(engine,allowed):
     data={}
