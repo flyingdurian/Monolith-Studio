@@ -90,7 +90,7 @@ class HostedApplication:
         except (ValueError,binascii.Error):return False
         return hmac.compare_digest(hashlib.sha256(raw).digest(),self.auth_hash)
     def __call__(self,env,start):
-        security=[('Cache-Control','no-store, private'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Strict-Transport-Security','max-age=31536000'),('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")]
+        security=[('Cache-Control','no-store, private'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Strict-Transport-Security','max-age=31536000'),('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://github.com https://raw.githubusercontent.com https://user-images.githubusercontent.com https://private-user-images.githubusercontent.com https://objects.githubusercontent.com; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")]
         def error(status,message,extra=()):
             raw=json.dumps({'error':message}).encode();start(status,[('Content-Type','application/json'),('Content-Length',str(len(raw))),*security,*extra]);return [raw]
         if env.get('HTTP_HOST')!=self.host or env.get('wsgi.url_scheme')!='https':return error('403 Forbidden','Invalid HTTPS origin')

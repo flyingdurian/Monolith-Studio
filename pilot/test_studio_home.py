@@ -38,4 +38,11 @@ class Home(unittest.TestCase):
   self.assertIsNone(parse_studio_report({**row,'url':row['url'].replace('/issues/4','/issues/5')}))
   report['role']='pixel-art'
   self.assertIsNone(parse_studio_report({**row,'body':fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence}))
+ def test_drafts_are_prefilled_and_safe(self):
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertEqual(model['suggested_recipients'],['lead'])
+  self.assertEqual(set(model['drafts']),{'lead','pixel-art','qa-trial','animation-trial'})
+  self.assertTrue(all('docs/STUDIO-REPORT-1.md' in v for v in model['drafts'].values()))
+  self.assertIn('do not start new production',model['drafts']['qa-trial'])
+  self.assertEqual(self.e.get(PROJECT)['tasks'],[])
 if __name__=='__main__':unittest.main()
