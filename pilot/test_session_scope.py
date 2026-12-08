@@ -56,9 +56,11 @@ class Scope(unittest.TestCase):
   with self.assertRaises(ValueError):create_app(self.e,director_sync=True)
 
  def test_director_sync_manual_scoped_read_only(self):
-  from test_master03_review import fixture as master_fixture
+  from master03_review import Master03Review,MASTER_SHA
   p,m=test_reset.PILOT,test_reset.MONOLITH
-  review=master_fixture(Path(self.t.tmp.name)/'master03')
+  # Synthetic metadata only: this stdlib API test does not need image decoding.
+  review=Master03Review.__new__(Master03Review);review.files={}
+  review.public=dict(project=p,source_sha256=MASTER_SHA,seated=dict(project=p,source_sha256=MASTER_SHA,bay='lower-2',room='office-2',role='art'))
   calls=[];fail=[False]
   def fetch(repo,path):
    calls.append((repo,path))
