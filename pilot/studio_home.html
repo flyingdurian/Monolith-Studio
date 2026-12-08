@@ -38,7 +38,7 @@ function sourceURL(value,image=false){
 function inlineMarkdown(parent,value){
  const rx=/(!?\[([^\]\n]*)\]\((https:\/\/[^\s)]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`)/g;let at=0;
  for(const m of value.matchAll(rx)){parent.append(document.createTextNode(value.slice(at,m.index)));at=m.index+m[0].length;
- if(m[1].startsWith('![')){const u=sourceURL(m[3],true);if(!u){parent.append(E('span','[Image unavailable: '+(m[2]||'unsupported source')+']'));continue}const box=E('span');const b=B('Load image · '+(m[2]||'attachment'),()=>{const im=E('img');im.alt=m[2]||'Linked image';im.referrerPolicy='no-referrer';im.loading='lazy';im.onerror=()=>{im.remove();box.append(E('small','Image unavailable or requires separate access.'))};box.append(im);im.src=u.href;b.remove()});box.append(b);parent.append(box)
+ if(m[1]?.startsWith('![')){const u=sourceURL(m[3],true);if(!u){parent.append(E('span','[Image unavailable: '+(m[2]||'unsupported source')+']'));continue}const box=E('span');const b=B('Load image · '+(m[2]||'attachment'),()=>{const im=E('img');im.alt=m[2]||'Linked image';im.referrerPolicy='no-referrer';im.loading='lazy';im.onerror=()=>{im.remove();box.append(E('small','Image unavailable or requires separate access.'))};box.append(im);im.src=u.href;b.remove()});box.append(b);parent.append(box)
  }else if(m[3]){const u=sourceURL(m[3]);if(u){const a=E('a',m[2]||'Source');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';parent.append(a)}else parent.append(E('span',m[2]+' [external reference]'))}
  else parent.append(E(m[4]?'strong':'code',m[4]||m[5]))
  }parent.append(document.createTextNode(value.slice(at)))

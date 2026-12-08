@@ -1,5 +1,5 @@
 """CI browser exercise of the management-only shell; synthetic image fixture, not private art."""
-import base64,threading,tempfile
+import base64,threading,tempfile,json
 from pathlib import Path
 from types import SimpleNamespace
 from wsgiref.simple_server import make_server
@@ -20,7 +20,10 @@ def main():
   bays={k:dict(rect=r,label=l,states={},insert=None) for k,(r,l) in geometry.items()}
   bays['lower-2'].update(insert=[35,28,180,123],states={'neutral':{'asset':'stage-lower-2-state-neutral'}})
   review=SimpleNamespace(public={'size':[1672,941],'stage':{'bays':bays}},files={'approved-base':png((1672,941),(40,50,60,255)),'stage-lower-2-state-neutral':png((180,123),(80,60,45,255))})
-  def seed(e):e.seed(dict(repo=PROJECT,name='Studio',roles={'lead':'Lead','pixel-art':'Art','director':'Director'},tasks=[],records=[],captured=NOW(),source='synthetic browser fixture',build='Unknown',rules='test'))
+  def seed(e):
+   e.seed(dict(repo=PROJECT,name='Studio',roles={'lead':'Lead','pixel-art':'Art','director':'Director'},tasks=[],records=[],captured=NOW(),source='synthetic browser fixture',build='Unknown',rules='test'))
+   row=dict(kind='comment',key='comment:1',title='Fixture comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-1',state='recorded',updated=NOW(),body='## Review fixture\n\n**Approved test text** and `code`.\n\n- Item one\n- Item two\n\n| Name | Result |\n| --- | --- |\n| Test | Pass |\n\n![Fixture](https://raw.githubusercontent.com/'+PROJECT+'/main/fixture.png)\n\n![Unsafe](https://example.invalid/a.png)\n\n<script>window.bad=1</script>')
+   with e.db:e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,row['key'],json.dumps(row)))
   def build(e,o,n):return wrap(create_app(e,offline=True,default_project=PROJECT,hosted_origin=o,request_nonce=n),e,review,n)
   app=HostedApplication(ORIGIN,SECRET,[PROJECT],store,seed,build)
   def local(env,start):
@@ -39,17 +42,32 @@ def main():
     assert page.locator('#scene .label').count()==5
     assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+2')
     assert page.evaluate('document.querySelector("#scene").getBoundingClientRect().width>650')
+    page.route('https://raw.githubusercontent.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=png((40,40),(80,60,45,255))))
+    page.locator('#activity button').filter(has_text='Review fixture').click()
+    assert page.locator('.formatted h2').inner_text()=='Review fixture'
+    assert page.locator('.formatted strong').inner_text()=='Approved test text'
+    assert page.locator('.formatted li').count()==2
+    assert page.locator('.formatted td').count()==2
+    assert not page.locator('.formatted script').count()
+    assert 'Image unavailable: Unsafe' in page.locator('.formatted').inner_text()
+    page.get_by_role('button',name='Load image · Fixture').click()
+    page.wait_for_function('document.querySelector(".formatted img")?.naturalWidth>0')
+    page.locator('#close').click()
+    page.get_by_role('button',name='Assets',exact=True).click()
+    assert page.locator('.asset-preview').count()==2
+    page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert page.locator('#drawer').is_visible()
     assert 'Pixel Art Director' in page.locator('#drawerTitle').inner_text()
     page.locator('#close').click()
     page.get_by_role('button',name='Notifications').click()
     page.get_by_role('button',name='Prepare Lead coordination').click()
+    assert page.locator('textarea[aria-label="Instruction for Lead Developer"]').input_value().startswith('Review canonical issue #4')
     page.get_by_role('button',name='Queue selected instructions').click()
     page.wait_for_selector('text=Saved in outbox')
     page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
     page.get_by_role('button',name='Notifications').click()
-    assert 'queued-not-activated' in page.locator('#drawerBody').inner_text()
+    assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()
