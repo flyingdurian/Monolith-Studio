@@ -28,7 +28,12 @@ class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None,room_catalogs=None,master02_review=None,director_sync=False):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None,room_catalogs=None,master02_review=None,director_sync=False,hosted_origin=None,request_nonce=None):
+    if hosted_origin is not None:
+        from urllib.parse import urlsplit
+        u=urlsplit(hosted_origin)
+        if not offline or not u.hostname or u.scheme!='https' or u.username or u.password or u.path or u.query or u.fragment or not request_nonce or len(request_nonce)<32:raise ValueError('Invalid protected hosted configuration')
+    elif request_nonce is not None:raise ValueError('Stable request nonce requires hosted configuration')
     if director_sync and (not offline or not isinstance(master02_review,Master03Review) or release_identity is not None or atelier is not None):raise ValueError('Director sync requires explicit private Master03 local review')
     if master02_review and (not offline or release_identity is not None or atelier is not None):
         raise ValueError('Master 02 requires explicit standalone offline diagnostic')
@@ -39,7 +44,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
     if atelier and any(k in atelier.files for k in ART_G_LAYERS) and not offline:
         raise ValueError("ART-G comparison is offline review only")
     identity=dict(release_identity) if release_identity is not None else dict(mode='unidentified-local-runtime',source_revision=None,manifest_sha256=None)
-    default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=secrets.token_urlsafe(24)
+    default_repo=default_project or engine.list()[0]['repo'];engine.get(default_repo);nonce=request_nonce or secrets.token_urlsafe(24)
     offices=office if isinstance(office,dict) else ({office.project:office} if office else {})
     for repo,pack in offices.items():
         check_runtime_pack(pack)
@@ -55,19 +60,21 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
     for repo,catalog in catalogs.items():
         if repo!=catalog.project or repo in offices:raise ValueError('Room catalog conflicts with project scene')
         catalog.program(engine.get(repo))
+    allowed_hosts=(urlsplit(hosted_origin).netloc,) if hosted_origin else (f'localhost:{PORT}',f'127.0.0.1:{PORT}')
+    allowed_origins=(hosted_origin,) if hosted_origin else (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}')
     def app(env,start):
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];host=env.get('HTTP_HOST','')
         def response(data,status='200 OK',mime='application/json'):
             if not isinstance(data,bytes):data=json.dumps(data).encode()
             start(status,[('Content-Type',mime),('Content-Length',str(len(data))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer')]);return [data]
-        if host not in (f'localhost:{PORT}',f'127.0.0.1:{PORT}'):return response({'error':'Invalid host'},'403 Forbidden')
+        if host not in allowed_hosts:return response({'error':'Invalid host'},'403 Forbidden')
         try:
             # Scope belongs to the request, never to mutable process-global selection.
             scopes=parse_qs(env.get('QUERY_STRING',''),keep_blank_values=True).get('project',[])
             if len(scopes)>1 or (scopes and not scopes[0]):raise ValueError('Exactly one project scope required')
             active=scopes[0] if scopes else default_repo
             if method=='POST':
-                if not path.startswith('/api/') or env.get('HTTP_ORIGIN') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}') or env.get('HTTP_X_MONOLITH_TOKEN')!=nonce:return response({'error':'Forbidden'},'403 Forbidden')
+                if not path.startswith('/api/') or env.get('HTTP_ORIGIN') not in allowed_origins or env.get('HTTP_X_MONOLITH_TOKEN')!=nonce:return response({'error':'Forbidden'},'403 Forbidden')
                 n=int(env.get('CONTENT_LENGTH') or 0)
                 if n<=0 or n>32000:raise ValueError('Invalid request size')
                 a=json.loads(env['wsgi.input'].read(n));repo=a.get('repo',active)
