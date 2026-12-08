@@ -50,8 +50,7 @@ class Home(unittest.TestCase):
   action={'op':'studio_queue','items':[{'role':'lead','prompt':'Review current delivery'}]}
   self.e.action(PROJECT,action)
   q=self.e.get(PROJECT)['studio_outbox'][0]
-  self.assertRegex(q['work_order'],r'^STUDIO-[a-f0-9]{24}
-)
+  self.assertRegex(q['work_order'],r'^STUDIO-[a-f0-9]{24}$')
   report=dict(version='1',project=PROJECT,role='lead',work_order=q['work_order'],state='review',summary='Source checked',next_action='Review report',blockers=[],deliveries=['PR #7'],assignments=[])
   fence=chr(96)*3
   row=dict(key='comment:22',kind='comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-22',updated=NOW(),body=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence)
