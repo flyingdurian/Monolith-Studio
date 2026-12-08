@@ -99,6 +99,17 @@ def suggestions(members,actions,reports):
         drafts[role]=prompt[:3500]+'\nReturn the structured report in docs/STUDIO-REPORT-1.md. Preserve private assets and existing creative approval gates.'
     return drafts, list(proposed) or ['lead']
 
+def current_handoff(p,queue):
+    """A short-lived explicit owner selection, not a permission to run."""
+    h=p.get('studio_handoff')
+    if not isinstance(h,dict):return None
+    try:
+        age=(datetime.now(timezone.utc)-datetime.fromisoformat(h['selected_at'].replace('Z','+00:00'))).total_seconds()
+        if not -5<=age<=900:return None
+        matches=[q for q in queue if q.get('work_order')==h['work_order'] and q['role']==h['role']]
+        return h if len(matches)==1 and not matches[0]['return_report'] and not matches[0]['return_conflict'] else None
+    except (KeyError,ValueError,TypeError):return None
+
 def summarize(p,review,fetch_enabled):
     stage=review.public['stage']
     all_reports=report_projection(p)
@@ -148,7 +159,7 @@ def summarize(p,review,fetch_enabled):
     latest_reviewed=next((r for r in all_reports if r['reviewed']),None)
     return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,drafts=drafts,suggested_recipients=recipients,
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
-        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue,queue_summary=dict(pending=len(pending),conflicts=len(conflicts),legacy=len(legacy),returned=sum(bool(q['return_report']) for q in queue)),latest_reviewed=latest_reviewed,sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
+        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue,handoff=current_handoff(p,queue),queue_summary=dict(pending=len(pending),conflicts=len(conflicts),legacy=len(legacy),returned=sum(bool(q['return_report']) for q in queue)),latest_reviewed=latest_reviewed,sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
 def wrap(app,engine,review,nonce,fetch=None,hq=None):
     portraits={role:key for role,key in PORTRAIT_KEYS.items() if hq is not None and hq.project==PROJECT and key in hq.files}

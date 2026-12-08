@@ -92,4 +92,18 @@ class Home(unittest.TestCase):
   self.e.action(PROJECT,{'op':'studio_review_report','receipt':model['actions'][0]['receipt']})
   model=summarize(self.e.view(PROJECT),self.review,True)
   self.assertEqual(len(model['actions']),1)
+ def test_explicit_handoff_selection(self):
+  self.e.action(PROJECT,{'op':'studio_queue','items':[{'role':'lead','prompt':'Check integration'},{'role':'qa-trial','prompt':'Review prior scope'}]})
+  q=self.e.get(PROJECT)['studio_outbox'][0]
+  a={'op':'studio_handoff_select','role':q['role'],'work_order':q['work_order']}
+  before=self.e.get(PROJECT)['studio_outbox']
+  with self.assertRaises(ValueError):self.e.action('other/repo',a)
+  with self.assertRaises(ValueError):self.e.action(PROJECT,{**a,'role':'qa-trial'})
+  self.e.action(PROJECT,a)
+  m=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertEqual(m['handoff']['work_order'],q['work_order'])
+  self.assertEqual(self.e.get(PROJECT)['studio_outbox'],before)
+  self.assertEqual(self.e.get(PROJECT)['tasks'],[])
+  raw=self.e.get(PROJECT);raw['studio_handoff']['selected_at']='2000-01-01T00:00:00Z';self.e.save(raw)
+  self.assertIsNone(summarize(self.e.view(PROJECT),self.review,True)['handoff'])
 if __name__=='__main__':unittest.main()

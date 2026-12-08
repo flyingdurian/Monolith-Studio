@@ -109,7 +109,11 @@ def main():
     page.wait_for_selector('#scene .actor')
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
-    assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
+    assert page.get_by_role('button',name='Open selected assignment in ChatGPT').count()==1
+    model=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    assert model['handoff']['role']=='pixel-art'
+    assert model['handoff']['work_order']==next(q['work_order'] for q in model['outbox'] if q['role']=='pixel-art')
+    assert all(q['state']=='queued-not-activated' for q in model['outbox'])
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()

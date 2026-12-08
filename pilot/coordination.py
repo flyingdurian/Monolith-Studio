@@ -158,6 +158,17 @@ class CoordinationStudio(Studio):
                     reviewed[receipt]=dict(url=r['url'],at=NOW(),role=r['role'],work_order=r['work_order'])
                     self.save(raw);self.event(repo,'studio report reviewed',r['work_order']+' report acknowledged by Director; no approval or activation')
             return
+        if a.get('op')=='studio_handoff_select':
+            from studio_home import PROJECT,ROLE_NAMES,queue_projection,report_projection
+            role=a.get('role');ticket=a.get('work_order')
+            if repo!=PROJECT or role not in ROLE_NAMES or not isinstance(ticket,str) or not re.fullmatch(r'STUDIO-[0-9a-f]{24}',ticket):raise ValueError('Invalid handoff selection')
+            with self.lock,self.db:
+                p=self.view(repo)
+                matches=[q for q in queue_projection(p,report_projection(p)) if q.get('work_order')==ticket and q['role']==role]
+                if len(matches)!=1 or matches[0]['return_report'] or matches[0]['return_conflict']:raise ValueError('Ticket is no longer uniquely awaiting activation')
+                raw=self.get(repo);raw['studio_handoff']=dict(role=role,work_order=ticket,selected_at=NOW())
+                self.save(raw);self.event(repo,'studio handoff selected',ticket+' selected for normal chat; no activation')
+            return
         if a.get('op')=='studio_queue':
             from studio_home import PROJECT,ROLE_NAMES
             items=a.get('items')
