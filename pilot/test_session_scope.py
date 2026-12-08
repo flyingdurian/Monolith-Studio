@@ -50,3 +50,7 @@ class Scope(unittest.TestCase):
   self.assertEqual(len(receipts),1)
   self.assertEqual(receipts[0]['state'],'director-reported-sent')
   self.assertEqual(receipts[0]['prompt'],data['prompt'])
+
+ def test_director_sync_rejects_unbound_or_nonprivate_mode(self):
+  with self.assertRaises(ValueError):create_app(self.e,offline=True,director_sync=True)
+  with self.assertRaises(ValueError):create_app(self.e,director_sync=True)

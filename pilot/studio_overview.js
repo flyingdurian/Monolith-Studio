@@ -112,5 +112,12 @@
   lines.push('Verify your latest canonical role checkpoint and relevant evidence. Do not duplicate completed or active work, fabricate activity, spend, merge, or claim creative acceptance. Report actual result, blocker, next action and any required human handoff in the canonical project record.');
   return lines.join('\n');
  }
- root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt};
+ // State images are illustrations of recorded workflow only, not observed presence.
+ function stageChoice(entry,station){
+  if(!entry||!entry.role||entry.role!==station?.role)return {character:null,screen:'neutral'};
+  const stale=station.stale||['stale','unknown'].includes(station.state),state=stale?'unknown':station.state;
+  const suggestion=({working:'focused',review:'reviewing',blocked:'blocked',delivered:'delivery-ready'})[state]||'neutral';
+  return {character:entry.states[suggestion]?suggestion:entry.states.neutral?'neutral':null,screen:['working','review','blocked','delivered','decision'].includes(state)?state:'neutral'};
+ }
+ root.MonolithOverview={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt,stageChoice};if(typeof module!=='undefined')module.exports={build,evidencePage,exactEvidence,spatialFloors,managementComposition,master02Composition,seatedSuggestion,seatedBinding,directorConsole,chatDestination,directorPrompt,stageChoice};
 })(typeof window==='undefined'?globalThis:window);

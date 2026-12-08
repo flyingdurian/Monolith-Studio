@@ -21,13 +21,15 @@ from studio_directory import RoomCatalog,directory_view,scoped_layout
 from master02 import Master02Review
 from master02_placement import Placement02Review
 from master03_review import Master03Review
+from master03_stage import StageReview
 from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIServer
 class ThreadedServer(ThreadingMixIn, WSGIServer):
     daemon_threads=True
 ROOT=Path(__file__).resolve().parent; PORT=19001
 
-def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None,room_catalogs=None,master02_review=None):
+def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline=False,default_project=None,atelier=None,release_identity=None,room_catalogs=None,master02_review=None,director_sync=False):
+    if director_sync and (not offline or not isinstance(master02_review,Master03Review) or release_identity is not None or atelier is not None):raise ValueError('Director sync requires explicit private Master03 local review')
     if master02_review and (not offline or release_identity is not None or atelier is not None):
         raise ValueError('Master 02 requires explicit standalone offline diagnostic')
     if master02_review:engine.get(master02_review.project)
@@ -76,7 +78,8 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
                 if repo!=active:raise ValueError('Project scope mismatch')
                 if path=='/api/action':engine.action(repo,a)
                 elif path=='/api/sync':
-                    if offline:raise ValueError('Offline internal review: GitHub sync disabled')
+                    if offline and not director_sync:raise ValueError('Offline internal review: GitHub sync disabled')
+                    if director_sync and not scopes:raise ValueError('Director sync requires explicit project scope')
                     with engine.lock:engine.get(repo)
                     if poller:
                         if not poller.run_once(repo,force=True):raise ValueError('GitHub rate limit cooldown; cached snapshot retained')
@@ -97,7 +100,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
             if path.startswith('/master02-assets/'):
                 parts=path.split('/')
                 directory=None
-                if master02_review and len(parts)==3 and scopes and active==master02_review.project and parts[2].startswith('seated-'):
+                if master02_review and len(parts)==3 and scopes and active==master02_review.project and parts[2].startswith(('seated-','stage-')):
                     with engine.lock:directory,_=directory_view(engine.view(active),catalogs.get(active))
                     directory=visual_directory(directory)
                 content=master02_review.asset(active,parts[2],directory) if master02_review and len(parts)==3 and scopes else None
@@ -124,7 +127,7 @@ def create_app(engine,office=None,fetch=github,poller=None,registry=None,offline
                     elif rooms:raise ValueError('Project has no room directory')
                     layout=scoped_layout(p,pack,directory) if directory else requirements(p,pack.public if pack else None,preview)
                     directory=visual_directory(directory)
-                    return response(dict(offline=offline,release_identity=identity,atelier_preview=preview,studio_directory=directory,master02_review=master02_review.view(active,directory) if master02_review else None,studio_layout=layout,workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=pack.public if pack else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
+                    return response(dict(offline=offline,repository_sync=bool(not offline or director_sync),release_identity=identity,atelier_preview=preview,studio_directory=directory,master02_review=master02_review.view(active,directory) if master02_review else None,studio_layout=layout,workflow_briefing=briefing(p,h,registry.list(p['repo']) if registry and h else None),director_handoff=h,readiness_diagnostics=readiness_diagnostics(p),project=p,projects=engine.list(),token=nonce,office=False,scene=pack.public if pack else None,visual="monolith-original-0.1",transitions={k:sorted(v) for k,v in TRANS.items()}))
             if path=='/agents':return response(engine.projection(active))
             if path=='/status':
                 a=engine.projection(active);x=a[0] if a else {};return response(dict(state=x.get('state','idle'),detail='RECORDED: '+x.get('detail','Unknown'),officeName='Monolith Studio'))
@@ -146,7 +149,7 @@ def verified_release(args):
     """
     if not getattr(args,'review_bundle',False):return None
     root=ROOT.parent
-    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or getattr(args,'master02_layer01',None) or getattr(args,'master02_screens_r2',None) or getattr(args,'master02_seated',None) or getattr(args,'master02_seated_sha',None) or getattr(args,'master02_seated_support',None) or getattr(args,'master02_placement',None) or getattr(args,'master03_seated',None) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
+    if not args.offline or args.registered_review or args.art_store or getattr(args,'room_catalog',[]) or getattr(args,'master02_source',None) or getattr(args,'master02_slice',None) or getattr(args,'master02_layer01',None) or getattr(args,'master02_screens_r2',None) or getattr(args,'master02_seated',None) or getattr(args,'master02_seated_sha',None) or getattr(args,'master02_seated_support',None) or getattr(args,'master02_placement',None) or getattr(args,'master03_seated',None) or getattr(args,'master03_stage',None) or getattr(args,'director_sync',False) or [p.resolve() for p in args.scene_pack]!=[root/'headquarters']:
         raise ValueError('Verified review requires the packaged offline scene and no registry override')
     spec=importlib.util.spec_from_file_location('_monolith_review_verifier',root/'run_review.py')
     if spec is None or spec.loader is None:raise ValueError('Missing review verifier')
@@ -158,17 +161,19 @@ def verified_release(args):
     return identity
 
 def main():
-    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');a.add_argument('--master02-layer01',type=Path,help='Exact independently verified ART-MASTER-LAYER-01 runtime directory');a.add_argument('--master02-screens-r2',type=Path,help='Exact verified neutral screen review, no chair');a.add_argument('--master02-seated',type=Path,help='Explicit combined seated state review manifest');a.add_argument('--master02-seated-sha',help='Exact manifest SHA256');a.add_argument('--master02-seated-support',type=Path,help='Exact lower-2 empty and screen support, no seated states');a.add_argument('--master02-placement',type=Path,help='Exact approved ART-PLACEMENT-02 archive; offline benchmark, no role binding');a.add_argument('--master03-seated',type=Path,help='Exact ART-MASTER-SEATED-03 archive; offline role-bound review');args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('--no-browser',action='store_true');a.add_argument('--data-dir',type=Path,default=ROOT/'local-data');a.add_argument('--scene-pack',type=Path,action='append',default=[],help='Validated local original artwork directory; repeat once per project');a.add_argument('--registered-review',action='store_true',help='Explicitly load saved, revalidated internal review selections');a.add_argument('--art-store',type=Path,help='Local verified art registry and intake directory');a.add_argument('--offline',action='store_true',help='Use only local records; disable manual and automatic network sync');a.add_argument('--initial-project',help='Project to open in browser');a.add_argument('--atelier-preview',type=Path,help='Optional exact ART-F diagnostic layers');a.add_argument('--atelier-candidate',action='store_true',help='Explicit offline ART-G two-layer comparison');a.add_argument('--review-bundle',action='store_true',help='Verify the enclosing private review package before startup');a.add_argument('--room-catalog',type=Path,action='append',default=[],help='Explicit offline authored medium/large room directory');a.add_argument('--master02-source',type=Path,help='Explicit private approved Master 02 PNG, offline only');a.add_argument('--master02-slice',type=Path,help='Optional independently validated lower-1 manifest');a.add_argument('--master02-layer01',type=Path,help='Exact independently verified ART-MASTER-LAYER-01 runtime directory');a.add_argument('--master02-screens-r2',type=Path,help='Exact verified neutral screen review, no chair');a.add_argument('--master02-seated',type=Path,help='Explicit combined seated state review manifest');a.add_argument('--master02-seated-sha',help='Exact manifest SHA256');a.add_argument('--master02-seated-support',type=Path,help='Exact lower-2 empty and screen support, no seated states');a.add_argument('--master02-placement',type=Path,help='Exact approved ART-PLACEMENT-02 archive; offline benchmark, no role binding');a.add_argument('--master03-seated',type=Path,help='Exact ART-MASTER-SEATED-03 archive; offline role-bound review');a.add_argument('--master03-stage',type=Path,help='Explicit independently reviewed stage ZIP');a.add_argument('--master03-stage-sha',help='Exact reviewed stage archive SHA256');a.add_argument('--director-sync',action='store_true',help='Allow manual read-only GitHub refresh in private Master03 review; requires local MONOLITH_GITHUB_TOKEN');args=a.parse_args()
     with bind_server() as srv:run_server(args,srv)
 
 def run_server(args,srv):
     release=verified_release(args)
-    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None);master_layer01=getattr(args,'master02_layer01',None);master_screens=getattr(args,'master02_screens_r2',None);master_seated=getattr(args,'master02_seated',None);master_seated_sha=getattr(args,'master02_seated_sha',None);master_support=getattr(args,'master02_seated_support',None);placement=getattr(args,'master02_placement',None);master03=getattr(args,'master03_seated',None)
+    master_source=getattr(args,'master02_source',None);master_slice=getattr(args,'master02_slice',None);master_layer01=getattr(args,'master02_layer01',None);master_screens=getattr(args,'master02_screens_r2',None);master_seated=getattr(args,'master02_seated',None);master_seated_sha=getattr(args,'master02_seated_sha',None);master_support=getattr(args,'master02_seated_support',None);placement=getattr(args,'master02_placement',None);master03=getattr(args,'master03_seated',None);stage=getattr(args,'master03_stage',None);stage_sha=getattr(args,'master03_stage_sha',None);director_sync=getattr(args,'director_sync',False)
+    if bool(stage)!=bool(stage_sha) or (stage and not master03):raise ValueError('Stage requires exact SHA and Master03 base archive')
+    if director_sync and (not args.offline or not master03 or not os.environ.get('MONOLITH_GITHUB_TOKEN')):raise ValueError('Director sync requires private Master03 review and local read-only GitHub token')
     if master03 and (placement or master_source or master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support):raise ValueError('Master03 cannot mix prior master assets')
     if placement and (master_source or master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support):raise ValueError('Placement baseline cannot mix prior master assets')
     if (master_slice or master_layer01 or master_screens or master_seated or master_seated_sha or master_support) and not master_source:raise ValueError('Master 02 slice requires approved source')
     if (master_source or placement or master03) and (not args.offline or release is not None or args.registered_review or args.atelier_preview):raise ValueError('Master 02 requires explicit standalone offline diagnostic')
-    master_review=Master03Review(master03) if master03 else Placement02Review(placement) if placement else Master02Review(master_source,master_slice,master_layer01,master_screens,master_seated,master_seated_sha,master_support) if master_source else None
+    master_review=StageReview(master03,stage,stage_sha) if stage else Master03Review(master03) if master03 else Placement02Review(placement) if placement else Master02Review(master_source,master_slice,master_layer01,master_screens,master_seated,master_seated_sha,master_support) if master_source else None
     if args.atelier_candidate and (not args.offline or not args.atelier_preview):raise ValueError("ART-G comparison requires explicit offline atelier preview")
     atelier=AtelierPreview(args.atelier_preview, candidate=args.atelier_candidate) if args.atelier_preview else None
     catalogs={}
@@ -210,7 +215,7 @@ def run_server(args,srv):
     apply_layout_dispatch(engine)
     apply_qa_a_result(engine)
     apply_art_f_result(engine)
-    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release,room_catalogs=catalogs,master02_review=master_review)
+    app=create_app(engine,office=packs,poller=poller,registry=registry,offline=args.offline,default_project=args.initial_project,atelier=atelier,release_identity=release,room_catalogs=catalogs,master02_review=master_review,director_sync=director_sync)
     srv.set_app(app)
     if not args.offline:poller.start()
     url=f'http://127.0.0.1:{PORT}'

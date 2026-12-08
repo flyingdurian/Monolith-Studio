@@ -70,3 +70,11 @@ assert.equal(dashboard.agents.length,2);assert.equal(dashboard.counts.blocked,1)
 assert.equal(chatDestination('https://chatgpt.com/c/abc-123'),'https://chatgpt.com/c/abc-123');assert.equal(chatDestination('https://example.com/c/abc'),null);assert.equal(chatDestination('https://chatgpt.com.evil.test/c/abc'),null);
 assert.equal(directorPrompt(consoleProject,'director','Test'),null);assert.equal(directorPrompt(consoleProject,'art',''),null);assert(directorPrompt(consoleProject,'lead','Resolve blocker',dashboard.actions[0]).includes('https://github.com/a/b/issues/1'));assert(!directorPrompt(consoleProject,'lead','Resolve blocker',{...dashboard.actions[0],url:'https://github.com/other/repo/issues/1'}).includes('other/repo'));
 console.log('Director console: truthful recorded counts, eligible routing, project evidence and safe conversation destinations passed');
+
+const {stageChoice}=require('./studio_overview.js');
+const stageEntry={role:'art',states:{neutral:{},focused:{}}};
+assert.deepEqual(stageChoice(stageEntry,{role:'art',state:'working'}),{character:'focused',screen:'working'});
+assert.deepEqual(stageChoice(stageEntry,{role:'art',state:'working',stale:true}),{character:'neutral',screen:'neutral'});
+assert.deepEqual(stageChoice(stageEntry,{role:'art',state:'blocked'}),{character:'neutral',screen:'blocked'});
+assert.deepEqual(stageChoice(stageEntry,{role:'lead',state:'working'}),{character:null,screen:'neutral'});
+assert.deepEqual(stageChoice(stageEntry,{role:'art',state:'waiting'}),{character:'neutral',screen:'neutral'});
