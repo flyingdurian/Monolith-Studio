@@ -54,3 +54,34 @@ class Scope(unittest.TestCase):
  def test_director_sync_rejects_unbound_or_nonprivate_mode(self):
   with self.assertRaises(ValueError):create_app(self.e,offline=True,director_sync=True)
   with self.assertRaises(ValueError):create_app(self.e,director_sync=True)
+
+ def test_director_sync_manual_scoped_read_only(self):
+  from test_master03_review import fixture as master_fixture
+  p,m=test_reset.PILOT,test_reset.MONOLITH
+  review=master_fixture(Path(self.t.tmp.name)/'master03')
+  calls=[];fail=[False]
+  def fetch(repo,path):
+   calls.append((repo,path))
+   if fail[0]:raise ValueError('synthetic refresh failure')
+   if path.startswith('issues?'):return [{'number':999,'title':'Synthetic read-only observation','html_url':'https://github.com/'+repo+'/issues/999','state':'open','updated_at':'2026-12-07T00:00:00Z'}]
+   return []
+  self.app=create_app(self.e,offline=True,master02_review=review,director_sync=True,fetch=fetch)
+  self.token=self.req('/api/view',p)[1]['token']
+  self.assertTrue(self.req('/api/view',p)[1]['repository_sync'])
+  self.assertEqual(calls,[])
+  other=self.e.get(m);data={'repo':p}
+  self.assertEqual(self.req('/api/sync',m,data)[0],400)
+  self.assertEqual(self.req('/api/sync',p,data,False)[0],403)
+  self.assertEqual(self.req('/api/sync',data=data)[0],400)
+  self.assertEqual(calls,[])
+  self.assertEqual(self.req('/api/sync',p,data)[0],200)
+  self.assertEqual(len(calls),4)
+  self.assertTrue(all(repo==p for repo,path in calls))
+  records=self.req('/api/view',p)[1]['project']['records']
+  self.assertEqual([r['key'] for r in records],['issue:999'])
+  fail[0]=True
+  self.assertNotEqual(self.req('/api/sync',p,data)[0],200)
+  view=self.req('/api/view',p)[1]['project']
+  self.assertEqual(view['records'],records)
+  self.assertIn('synthetic refresh failure',view['sync_error'])
+  self.assertEqual(self.e.get(m),other)
