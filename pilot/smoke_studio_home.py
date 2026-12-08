@@ -48,10 +48,15 @@ def main():
     page.get_by_role('button',name='Review report',exact=True).click()
     assert 'Structured report fixture' in page.locator('#drawerBody').inner_text()
     page.get_by_role('button',name='Mark report reviewed').click()
-    page.get_by_text('FIXTURE-01 · Reviewed',exact=False).wait_for()
-    page.locator('#close').click()
+    page.get_by_text('Report marked reviewed',exact=False).wait_for()
+    assert page.locator('#drawerTitle').inner_text()=='Review saved'
+    assert 'No outstanding report reviews' in page.locator('#drawerBody').inner_text()
+    page.get_by_role('button',name='Return to studio',exact=True).click()
     assert page.locator('#next').inner_text()=='Open inbox'
+    assert 'All report reviews up to date' in page.locator('#attentionText').inner_text()
     page.route('https://raw.githubusercontent.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=png((40,40),(80,60,45,255))))
+    assert not page.locator('#activity .history-toggle').evaluate('(e)=>e.open')
+    page.locator('#activity .history-toggle summary').click()
     page.locator('#activity button').filter(has_text='Review fixture').click()
     assert page.locator('.formatted h2').inner_text()=='Review fixture'
     assert page.locator('.formatted strong').inner_text()=='Approved test text'

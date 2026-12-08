@@ -114,7 +114,7 @@ def summarize(p,review,fetch_enabled):
         if appointment=='specialist trial' and not t:state='trial-held'
         report=reports.get(role)
         if report and state not in ('blocked','decision'):
-            state='stale' if report['stale'] else report['state']
+            state='stale' if report['stale'] else 'reviewed' if report['reviewed'] and report['state'] in ('review','delivered') else report['state']
         members.append(dict(role=role,name=name,bay=bay,appointment=appointment,state=state,task=t,report=report,art=role=='pixel-art'))
     tasks=p.get('tasks',[])
     actions=[]
@@ -127,7 +127,8 @@ def summarize(p,review,fetch_enabled):
         elif t.get('eligible'):kind='assignment'
         else:continue
         actions.append(dict(kind=kind,task=t['id'],role=t['role'],title=t['title'],refs=t.get('refs',[])[:3]))
-    for role,r in reports.items():
+    for r in all_reports:
+        role=r['role']
         if r['stale'] or r['reviewed']:continue
         kind={'blocked':'blocker','delivered':'review','review':'review','decision':'decision','ready':'assignment'}.get(r['state'])
         if kind and not any(a['role']==role and a['task']==r['work_order'] for a in actions):
@@ -139,9 +140,14 @@ def summarize(p,review,fetch_enabled):
     geometry={k:{'rect':v['rect'],'label':v['label']} for k,v in stage['bays'].items()}
     art=stage['bays']['lower-2']
     drafts,recipients=suggestions(members,actions,reports)
+    queue=queue_projection(p,all_reports)
+    pending=[q for q in queue if q.get('work_order') and not q['return_report'] and not q['return_conflict']]
+    conflicts=[q for q in queue if q['return_conflict']]
+    legacy=[q for q in queue if not q.get('work_order')]
+    latest_reviewed=next((r for r in all_reports if r['reviewed']),None)
     return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,drafts=drafts,suggested_recipients=recipients,
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
-        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue_projection(p,all_reports),sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
+        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue,queue_summary=dict(pending=len(pending),conflicts=len(conflicts),legacy=len(legacy),returned=sum(bool(q['return_report']) for q in queue)),latest_reviewed=latest_reviewed,sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
 def wrap(app,engine,review,nonce,fetch=None):
     def wsgi(env,start):

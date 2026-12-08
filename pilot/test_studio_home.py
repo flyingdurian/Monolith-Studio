@@ -65,6 +65,8 @@ class Home(unittest.TestCase):
   self.e.action(PROJECT,{'op':'studio_review_report','receipt':receipt})
   model=summarize(self.e.view(PROJECT),self.review,True)
   self.assertTrue(model['return_reports'][0]['reviewed']);self.assertEqual(model['actions'],[])
+  self.assertEqual(model['members'][0]['state'],'reviewed')
+  self.assertEqual(model['queue_summary'],dict(pending=0,conflicts=0,legacy=0,returned=1))
   self.assertEqual(self.e.get(PROJECT)['studio_outbox'][0],q)
   self.assertEqual(len(self.e.get(PROJECT)['studio_report_reviews']),1)
   report['summary']='Updated evidence'
@@ -73,4 +75,15 @@ class Home(unittest.TestCase):
   model=summarize(self.e.view(PROJECT),self.review,True)
   self.assertFalse(model['return_reports'][0]['reviewed'])
   self.assertNotEqual(model['actions'][0]['receipt'],receipt)
+ def test_distinct_reports_not_hidden_by_latest(self):
+  fence=chr(96)*3
+  for i in (1,2):
+   report=dict(version='1',project=PROJECT,role='lead',work_order='FIX-'+str(i),state='review',summary='Review evidence',next_action='Review',blockers=[],deliveries=[],assignments=[])
+   row=dict(key='comment:'+str(i),kind='comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-'+str(i),updated=NOW(),body=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence)
+   with self.e.db:self.e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,row['key'],json.dumps(row)))
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertEqual({a['task'] for a in model['actions']},{'FIX-1','FIX-2'})
+  self.e.action(PROJECT,{'op':'studio_review_report','receipt':model['actions'][0]['receipt']})
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertEqual(len(model['actions']),1)
 if __name__=='__main__':unittest.main()
