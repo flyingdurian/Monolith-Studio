@@ -22,7 +22,7 @@ function link(url){try{const u=new URL(url);if(u.protocol==='https:'&&u.hostname
 function open(title){$('drawerTitle').textContent=title;$('drawerBody').replaceChildren();if(!$('drawer').open)$('drawer').showModal();return $('drawerBody')}
 $('close').onclick=()=>$('drawer').close();
 function taskDetails(t){const x=E('div');if(!t){x.append(E('p','No current verified assignment.'));return x}x.append(E('h3',t.id),E('p',t.title),E('p',t.note||'No additional recorded note.'));for(const r of t.refs||[])x.append(link(r),E('br'));return x}
-function openPlugin(){const a=E('a','Open Monolith plugin in ChatGPT');a.className='plugin-link';a.href='https://chatgpt.com/plugins/plugins_6b18347d9c808191a14b0d64f86fd0b0';a.target='_blank';a.rel='noopener noreferrer';return a}
+function openPlugin(){const a=E('a','Open Monolith plugin in ChatGPT');a.className='plugin-link';a.href=data.plugin_url||'https://chatgpt.com/plugins';a.target='_blank';a.rel='noopener noreferrer';return a}
 function reportDetails(r){const x=E('div');if(!r)return x;x.className='report-summary';x.append(E('small',(data.members.find(m=>m.role===r.role)?.name||r.role)+' · '+r.work_order+' · '+(r.reviewed?'Reviewed':r.stale?'Stale report':labels[r.state]||r.state)),E('p',r.summary),E('strong','Next action'),E('p',r.next_action));
  if(r.blockers.length){const b=E('div');b.className='blockers';b.append(E('strong','Outstanding blockers'));for(const v of r.blockers)b.append(E('p',v));x.append(b)}
  const d=E('details');d.append(E('summary','Evidence and source'));for(const v of r.deliveries)d.append(E('p',v));d.append(E('small','Published '+r.updated),E('br'),link(r.url));x.append(d);

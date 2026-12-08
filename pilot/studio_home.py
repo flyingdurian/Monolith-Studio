@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.parse import parse_qs
 from datetime import datetime,timezone
-import json,re,hashlib
+import json,re,hashlib,os
 PROJECT='flyingdurian/Monolith-Studio'
 STAFF=(
  ('lead','Lead Developer','lead-top','configured'),
@@ -14,6 +14,10 @@ DIRECTOR='director'
 ROLE_NAMES={k:n for k,n,_,_ in STAFF}
 ROOT=Path(__file__).resolve().parent
 ART_KEYS={'approved-base','stage-lower-2-state-neutral','stage-lower-2-state-focused'}
+
+def plugin_url():
+    v=os.environ.get('MONOLITH_PLUGIN_URL','')
+    return v if re.fullmatch(r'https://chatgpt\.com/plugins/plugins_[a-f0-9]{32}',v) else 'https://chatgpt.com/plugins'
 
 def recent_key(r):return str(r.get('updated') or '')
 def parse_studio_report(row):
@@ -148,7 +152,7 @@ def wrap(app,engine,review,nonce,fetch=None):
         if method=='GET' and path=='/':return response((ROOT/'studio_home.html').read_bytes(),mime='text/html; charset=utf-8')
         if method=='GET' and path=='/api/home':
             if scopes!=[PROJECT]:return response({'error':'Monolith scope required'},'404 Not Found')
-            return response({**summarize(engine.view(PROJECT),review,fetch is not None),'token':nonce})
+            return response({**summarize(engine.view(PROJECT),review,fetch is not None),'token':nonce,'plugin_url':plugin_url()})
         if method=='GET' and path.startswith('/home-assets/'):
             key=path[len('/home-assets/'):]
             if scopes!=[PROJECT] or key not in ART_KEYS or key not in review.files:return response({'error':'Not found'},'404 Not Found')

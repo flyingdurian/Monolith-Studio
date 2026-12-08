@@ -23,7 +23,10 @@ def main():
   def seed(e):
    e.seed(dict(repo=PROJECT,name='Studio',roles={'lead':'Lead','pixel-art':'Art','director':'Director'},tasks=[],records=[],captured=NOW(),source='synthetic browser fixture',build='Unknown',rules='test'))
    row=dict(kind='comment',key='comment:1',title='Fixture comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-1',state='recorded',updated=NOW(),body='## Review fixture\n\n**Approved test text** and `code`.\n\n- Item one\n- Item two\n\n| Name | Result |\n| --- | --- |\n| Test | Pass |\n\n![Fixture](https://raw.githubusercontent.com/'+PROJECT+'/main/fixture.png)\n\n![Unsafe](https://example.invalid/a.png)\n\n<script>window.bad=1</script>')
-   with e.db:e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,row['key'],json.dumps(row)))
+   report=dict(version='1',project=PROJECT,role='lead',work_order='FIXTURE-01',state='review',summary='Structured report fixture',next_action='Review verified evidence',blockers=[],deliveries=['Test fixture'],assignments=[])
+   structured=dict(row,key='comment:2',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-2',body='## Structured report\n\n'+chr(96)*3+'monolith-studio-report\n'+json.dumps(report)+'\n'+chr(96)*3)
+   with e.db:
+    for v in (row,structured):e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,v['key'],json.dumps(v)))
   def build(e,o,n):return wrap(create_app(e,offline=True,default_project=PROJECT,hosted_origin=o,request_nonce=n),e,review,n)
   app=HostedApplication(ORIGIN,SECRET,[PROJECT],store,seed,build)
   def local(env,start):
@@ -42,6 +45,12 @@ def main():
     assert page.locator('#scene .label').count()==5
     assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+2')
     assert page.evaluate('document.querySelector("#scene").getBoundingClientRect().width>650')
+    page.get_by_role('button',name='Review report',exact=True).click()
+    assert 'Structured report fixture' in page.locator('#drawerBody').inner_text()
+    page.get_by_role('button',name='Mark report reviewed').click()
+    page.get_by_text('FIXTURE-01 · Reviewed',exact=False).wait_for()
+    page.locator('#close').click()
+    assert page.locator('#next').inner_text()=='Open inbox'
     page.route('https://raw.githubusercontent.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=png((40,40),(80,60,45,255))))
     page.locator('#activity button').filter(has_text='Review fixture').click()
     assert page.locator('.formatted h2').inner_text()=='Review fixture'
@@ -52,7 +61,7 @@ def main():
     assert 'Image unavailable: Unsafe' in page.locator('.formatted').inner_text()
     page.get_by_role('button',name='Load image · Fixture').click()
     page.locator('.formatted img').wait_for(state='visible')
-    assert page.locator('.formatted img').evaluate('(img) => img.complete && img.naturalWidth>0')
+    assert page.locator('.formatted img').evaluate('(img) => img.decode().then(() => img.naturalWidth>0)')
     page.locator('#close').click()
     page.get_by_role('button',name='Assets',exact=True).click()
     assert page.locator('.asset-preview').count()==2
