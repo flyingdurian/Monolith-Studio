@@ -41,7 +41,9 @@ def main():
     page=browser.new_page(viewport={'width':1440,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto('http://127.0.0.1:'+str(server.server_port)+'/')
     page.wait_for_selector('#scene .actor')
-    assert page.locator('#team button').count()==4
+    assert page.locator('#team button').count()==5
+    assert page.locator('#scene .station-hit').count()==5
+    assert page.locator('#scene .station-mark').count()==4
     assert page.locator('#scene .label').count()==5
     assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+2')
     assert page.evaluate('document.querySelector("#scene").getBoundingClientRect().width>650')
@@ -74,6 +76,11 @@ def main():
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert page.locator('#drawer').is_visible()
     assert 'Pixel Art Director' in page.locator('#drawerTitle').inner_text()
+    assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==1
+    assert 'Suggested next instruction' in page.locator('#drawerBody').inner_text()
+    page.locator('#close').click()
+    page.get_by_role('button',name='Creative Director · You').click()
+    assert page.get_by_role('button',name='Open Director inbox').count()==1
     page.locator('#close').click()
     page.get_by_role('button',name='Notifications').click()
     page.get_by_role('button',name='Prepare Lead coordination').click()
@@ -84,6 +91,10 @@ def main():
     page.get_by_role('button',name='Notifications').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
+    page.locator('#close').click()
+    page.locator('#team button').filter(has_text='Lead Developer').click()
+    assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
+    assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()

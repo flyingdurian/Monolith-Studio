@@ -81,7 +81,7 @@ def create_hosted(private_root,origin,secret,store,fetch_factory=None):
         from studio_home import wrap
         app=create_app(e,office={hq.project:hq},offline=True,default_project=MONOLITH,room_catalogs={catalog.project:catalog},
             master02_review=review,director_sync=fetch is not None,hosted_origin=o,request_nonce=n,**({'fetch':fetch} if fetch else {}))
-        return wrap(app,e,review,n,fetch)
+        return wrap(app,e,review,n,fetch,hq=hq)
     return HostedApplication(origin,secret,REPOS,store,seed,build)
 
 def application_from_env():

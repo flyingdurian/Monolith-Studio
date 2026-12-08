@@ -22,6 +22,12 @@ class Home(unittest.TestCase):
   for q in ('','project=other/repo','project='+PROJECT+'&project=other/repo'):self.assertTrue(get('/home-assets/approved-base',q)[0].startswith('404'))
   self.assertTrue(get('/home-assets/stage-lower-3-state-neutral','project='+PROJECT)[0].startswith('404'))
   self.assertTrue(get('/api/home','project=other/repo')[0].startswith('404'))
+  hq=SimpleNamespace(project=PROJECT,files={'lead-developer-neutral':b'lead','creative-director-neutral':b'director','kapi-neutral':b'other'})
+  app=wrap(lambda e,s:[],self.e,self.review,'fixture',True,hq=hq)
+  self.assertEqual(get('/home-portraits/lead','project='+PROJECT),('200 OK',b'lead'))
+  self.assertEqual(get('/home-portraits/director','project='+PROJECT),('200 OK',b'director'))
+  self.assertTrue(get('/home-portraits/kapi','project='+PROJECT)[0].startswith('404'))
+  self.assertTrue(get('/home-portraits/lead','project=other/repo')[0].startswith('404'))
  def test_queue_not_activation(self):
   before=self.e.get(PROJECT)['tasks'];other=self.e.get('other/repo')
   action={'op':'studio_queue','items':[{'role':'lead','prompt':'Review current delivery'},{'role':'qa-trial','prompt':'Review test scope'}]}

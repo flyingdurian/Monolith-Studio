@@ -11,6 +11,7 @@ STAFF=(
  ('animation-trial','Character Animator / Technical Animation Artist','upper-2','specialist trial'),
 )
 DIRECTOR='director'
+PORTRAIT_KEYS={'lead':'lead-developer-neutral','director':'creative-director-neutral'}
 ROLE_NAMES={k:n for k,n,_,_ in STAFF}
 ROOT=Path(__file__).resolve().parent
 ART_KEYS={'approved-base','stage-lower-2-state-neutral','stage-lower-2-state-focused'}
@@ -149,7 +150,8 @@ def summarize(p,review,fetch_enabled):
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
         actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue,queue_summary=dict(pending=len(pending),conflicts=len(conflicts),legacy=len(legacy),returned=sum(bool(q['return_report']) for q in queue)),latest_reviewed=latest_reviewed,sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
-def wrap(app,engine,review,nonce,fetch=None):
+def wrap(app,engine,review,nonce,fetch=None,hq=None):
+    portraits={role:key for role,key in PORTRAIT_KEYS.items() if hq is not None and hq.project==PROJECT and key in hq.files}
     def wsgi(env,start):
         path=env.get('PATH_INFO','');method=env['REQUEST_METHOD'];scopes=parse_qs(env.get('QUERY_STRING',''),keep_blank_values=True).get('project',[])
         def response(data,status='200 OK',mime='application/json'):
@@ -158,7 +160,11 @@ def wrap(app,engine,review,nonce,fetch=None):
         if method=='GET' and path=='/':return response((ROOT/'studio_home.html').read_bytes(),mime='text/html; charset=utf-8')
         if method=='GET' and path=='/api/home':
             if scopes!=[PROJECT]:return response({'error':'Monolith scope required'},'404 Not Found')
-            return response({**summarize(engine.view(PROJECT),review,fetch is not None),'token':nonce,'plugin_url':plugin_url()})
+            return response({**summarize(engine.view(PROJECT),review,fetch is not None),'token':nonce,'plugin_url':plugin_url(),'portraits':portraits})
+        if method=='GET' and path.startswith('/home-portraits/'):
+            role=path[len('/home-portraits/'):]
+            if scopes!=[PROJECT] or role not in portraits:return response({'error':'Not found'},'404 Not Found')
+            return response(hq.files[portraits[role]],mime='image/png')
         if method=='GET' and path.startswith('/home-assets/'):
             key=path[len('/home-assets/'):]
             if scopes!=[PROJECT] or key not in ART_KEYS or key not in review.files:return response({'error':'Not found'},'404 Not Found')
