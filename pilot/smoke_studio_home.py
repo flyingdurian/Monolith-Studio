@@ -27,7 +27,8 @@ def main():
    structured=dict(row,key='comment:2',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-2',body='## Structured report\n\n'+chr(96)*3+'monolith-studio-report\n'+json.dumps(report)+'\n'+chr(96)*3)
    with e.db:
     for v in (row,structured):e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,v['key'],json.dumps(v)))
-  def build(e,o,n):return wrap(create_app(e,offline=True,default_project=PROJECT,hosted_origin=o,request_nonce=n),e,review,n)
+  hq=SimpleNamespace(project=PROJECT,files={'lead-developer-neutral':png((40,40),(70,80,90,255)),'creative-director-neutral':png((40,40),(90,80,70,255))})
+  def build(e,o,n):return wrap(create_app(e,offline=True,default_project=PROJECT,hosted_origin=o,request_nonce=n),e,review,n,hq=hq)
   app=HostedApplication(ORIGIN,SECRET,[PROJECT],store,seed,build)
   def local(env,start):
    env['HTTP_HOST']='private-test.example';env['wsgi.url_scheme']='https';env['HTTP_AUTHORIZATION']='Basic '+base64.b64encode(('director:'+SECRET).encode()).decode()
@@ -44,6 +45,8 @@ def main():
     assert page.locator('#team button').count()==5
     assert page.locator('#scene .station-hit').count()==5
     assert page.locator('#scene .station-mark').count()==4
+    page.locator('#scene .station-mark img').first.wait_for()
+    assert page.locator('#scene .station-mark img').count()==2
     assert page.locator('#scene .label').count()==5
     assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+2')
     assert page.evaluate('document.querySelector("#scene").getBoundingClientRect().width>650')
@@ -93,6 +96,18 @@ def main():
     assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Lead Developer').click()
+    assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
+    assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
+    page.locator('#close').click()
+    page.locator('#team button').filter(has_text='Pixel Art Director').click()
+    # Intercept the destination only. The actual private WSGI write is not mocked.
+    page.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
+    page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
+    page.wait_for_url('https://chatgpt.com/plugins**')
+    assert page.get_by_text('Plugin destination fixture').count()==1
+    page.goto('http://127.0.0.1:'+str(server.server_port)+'/')
+    page.wait_for_selector('#scene .actor')
+    page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
     assert not errors,errors
