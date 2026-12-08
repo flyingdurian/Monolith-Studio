@@ -1,0 +1,57 @@
+"""CI browser exercise of the management-only shell; synthetic image fixture, not private art."""
+import base64,threading,tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from wsgiref.simple_server import make_server
+from io import BytesIO
+from PIL import Image
+from playwright.sync_api import sync_playwright
+from hosted_runtime import HostedApplication
+from launch import create_app
+from studio_home import PROJECT,wrap
+from test_hosted_runtime import TransactionFixture,SECRET,ORIGIN
+from engine import NOW
+def png(size,rgba):
+ b=BytesIO();Image.new('RGBA',size,rgba).save(b,format='PNG');return b.getvalue()
+def main():
+ with tempfile.TemporaryDirectory() as td:
+  store=TransactionFixture(Path(td)/'fixture.sqlite')
+  geometry={'lead-top':([1130,110,430,137],[12,2,406,23]),'director-office':([145,110,985,137],[12,2,961,23]),'upper-2':([455,267,260,170],[12,2,236,23]),'lower-2':([455,573,260,151],[12,2,236,23]),'lower-5':([1295,573,270,151],[12,2,246,23])}
+  bays={k:dict(rect=r,label=l,states={},insert=None) for k,(r,l) in geometry.items()}
+  bays['lower-2'].update(insert=[35,28,180,123],states={'neutral':{'asset':'stage-lower-2-state-neutral'}})
+  review=SimpleNamespace(public={'size':[1672,941],'stage':{'bays':bays}},files={'approved-base':png((1672,941),(40,50,60,255)),'stage-lower-2-state-neutral':png((180,123),(80,60,45,255))})
+  def seed(e):e.seed(dict(repo=PROJECT,name='Studio',roles={'lead':'Lead','pixel-art':'Art','director':'Director'},tasks=[],records=[],captured=NOW(),source='synthetic browser fixture',build='Unknown',rules='test'))
+  def build(e,o,n):return wrap(create_app(e,offline=True,default_project=PROJECT,hosted_origin=o,request_nonce=n),e,review,n)
+  app=HostedApplication(ORIGIN,SECRET,[PROJECT],store,seed,build)
+  def local(env,start):
+   env['HTTP_HOST']='private-test.example';env['wsgi.url_scheme']='https';env['HTTP_AUTHORIZATION']='Basic '+base64.b64encode(('director:'+SECRET).encode()).decode()
+   if env.get('HTTP_ORIGIN'):env['HTTP_ORIGIN']=ORIGIN
+   return app(env,start)
+  server=make_server('127.0.0.1',0,local)
+  threading.Thread(target=server.serve_forever,daemon=True).start()
+  try:
+   with sync_playwright() as p:
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={'width':1440,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto('http://127.0.0.1:'+str(server.server_port)+'/')
+    page.wait_for_selector('#scene .actor')
+    assert page.locator('#team button').count()==4
+    assert page.locator('#scene .label').count()==5
+    assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+2')
+    assert page.evaluate('document.querySelector("#scene").getBoundingClientRect().width>650')
+    page.locator('#team button').filter(has_text='Pixel Art Director').click()
+    assert page.locator('#drawer').is_visible()
+    assert 'Pixel Art Director' in page.locator('#drawerTitle').inner_text()
+    page.locator('#close').click()
+    page.get_by_role('button',name='Notifications').click()
+    page.get_by_role('button',name='Prepare Lead coordination').click()
+    page.get_by_role('button',name='Queue selected instructions').click()
+    page.wait_for_selector('text=Saved in outbox')
+    page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
+    page.get_by_role('button',name='Notifications').click()
+    assert 'queued-not-activated' in page.locator('#drawerBody').inner_text()
+    assert not errors,errors
+    browser.close()
+  finally:server.shutdown();server.server_close()
+ print('Management home synthetic browser: desktop fit, default seated layer, same-screen detail, persisted outbox passed')
+if __name__=='__main__':main()
