@@ -105,24 +105,46 @@ class HostedApplication:
                 if not isinstance(a,dict) or a.get('repo',scopes[0])!=scopes[0] or a.get('op')=='create_project':raise ValueError()
             except (ValueError,TypeError,KeyError):return error('400 Bad Request','Invalid scoped request')
             env=dict(env);env['wsgi.input']=BytesIO(raw)
+        phase='database-connect-or-lock'
         def operation(before):
+            nonlocal phase
+            phase='local-engine'
             engine=CoordinationStudio(':memory:')
             try:
+                phase='seed-or-restore'
                 if before is None:self.seed(engine)
                 else:restore_snapshot(engine,before,self.allowed)
                 if {r['repo'] for r in engine.list()}!=self.allowed:raise ValueError('Unexpected test project set')
+                phase='application-factory'
                 app=self.make_app(engine,self.origin,self.nonce);status=[];headers=[]
                 def capture(s,h):status.append(s);headers.extend(h)
+                phase='request-handler'
                 raw=b''.join(app(env,capture))
                 if len(status)!=1:raise RuntimeError('Invalid application response')
                 # Save successful writes and the explicitly retained sync-error record. Never save failed ordinary mutations.
                 persist=before is None or method=='POST' and (status[0].startswith('2') or path=='/api/sync')
+                phase='snapshot-export'
                 after=export_snapshot(engine,self.allowed) if persist else None
+                phase='database-write-or-commit'
                 # Return only after the external storage transaction commits.
                 return after,(status[0],headers,raw)
             finally:engine.db.close()
         try:status,headers,raw=self.store.transact(operation)
-        except Exception:return error('503 Service Unavailable','Private test storage or runtime unavailable; no success recorded')
+        except Exception as exc:
+            # Emit only fixed categories, never raw exception text, DSN, request or data.
+            import logging
+            state=getattr(exc,'sqlstate',None)
+            state=state if isinstance(state,str) and re.fullmatch(r'[A-Z0-9]{5}',state) else 'none'
+            msg=str(exc).lower()
+            category=next((label for term,label in (
+                ('certificate','tls-certificate'),('sslrootcert','tls-root-config'),
+                ('password authentication failed','db-authentication'),('permission denied','db-permission'),
+                ('could not translate host','db-dns'),('timeout','timeout'),('connection refused','db-connection'),
+                ('invalid connection option','db-option'),('no such table','local-schema'),
+                ('readonly database','local-readonly'),('unable to open database','local-open')
+            ) if term in msg),'unclassified')
+            logging.getLogger('monolith.hosted').error('WEB-TEST-02 failure phase=%s class=%s sqlstate=%s category=%s',phase,type(exc).__name__,state,category)
+            return error('503 Service Unavailable','Private test storage or runtime unavailable; no success recorded')
         keys={k.lower() for k,_ in security}
         start(status,[(k,v) for k,v in headers if k.lower() not in keys]+security);return [raw]
 
