@@ -29,4 +29,13 @@ class Home(unittest.TestCase):
   p=self.e.get(PROJECT);self.assertEqual(p['tasks'],before);self.assertEqual(len(p['studio_outbox']),2);self.assertTrue(all(q['state']=='queued-not-activated' for q in p['studio_outbox']))
   with self.assertRaises(ValueError):self.e.action('other/repo',action)
   self.assertEqual(self.e.get('other/repo'),other)
+ def test_structured_claims(self):
+  from studio_home import parse_studio_report
+  report=dict(version='1',project=PROJECT,role='lead',work_order='HOME-01',state='delivered',summary='Source committed',next_action='Review exact candidate',blockers=[],deliveries=['PR #7'],assignments=[dict(role='qa-trial',prompt='Review approved candidate')])
+  fence=chr(96)*3
+  row=dict(kind='comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-123',updated=NOW(),body=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence)
+  self.assertEqual(parse_studio_report(row)['role'],'lead')
+  self.assertIsNone(parse_studio_report({**row,'url':row['url'].replace('/issues/4','/issues/5')}))
+  report['role']='pixel-art'
+  self.assertIsNone(parse_studio_report({**row,'body':fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence}))
 if __name__=='__main__':unittest.main()

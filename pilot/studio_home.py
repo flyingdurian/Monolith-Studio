@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.parse import parse_qs
 from datetime import datetime,timezone
-import json
+import json,re
 PROJECT='flyingdurian/Monolith-Studio'
 STAFF=(
  ('lead','Lead Developer','lead-top','configured'),
@@ -16,8 +16,40 @@ ROOT=Path(__file__).resolve().parent
 ART_KEYS={'approved-base','stage-lower-2-state-neutral','stage-lower-2-state-focused'}
 
 def recent_key(r):return str(r.get('updated') or '')
+def parse_studio_report(row):
+    """Canonical issue claims, not authenticated individual agent telemetry."""
+    url=row.get('url')
+    if row.get('kind')!='comment' or not isinstance(url,str) or not re.fullmatch(r'https://github.com/flyingdurian/Monolith-Studio/issues/4#issuecomment-[0-9]+',url):return None
+    fence=chr(96)*3
+    blocks=re.findall(r'(?:^|\n)'+fence+r'monolith-studio-report[ \t]*\n(.*?)\n'+fence+r'(?:\n|$)',str(row.get('body','')),re.S)
+    if len(blocks)!=1 or len(blocks[0])>10000:return None
+    try:
+        x=json.loads(blocks[0])
+        if not isinstance(x,dict) or set(x)!={'version','project','role','work_order','state','summary','next_action','blockers','deliveries','assignments'} or x['version']!='1' or x['project']!=PROJECT or x['role'] not in ROLE_NAMES:return None
+        if x['state'] not in ('working','blocked','delivered','review','decision','ready','completed','break','idle','waiting'):return None
+        if any(not isinstance(x[k],str) or not 1<=len(x[k].strip())<=1200 for k in ('summary','next_action')) or not isinstance(x['work_order'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,60}',x['work_order']):return None
+        for k in ('blockers','deliveries'):
+            if not isinstance(x[k],list) or len(x[k])>10 or any(not isinstance(v,str) or not 1<=len(v.strip())<=500 for v in x[k]):return None
+        if x['state']=='blocked' and not x['blockers'] or x['state']=='delivered' and not x['deliveries']:return None
+        a=x['assignments']
+        if not isinstance(a,list) or len(a)>4 or a and x['role']!='lead':return None
+        if any(not isinstance(v,dict) or set(v)!={'role','prompt'} or v['role'] not in ROLE_NAMES or not isinstance(v['prompt'],str) or not 1<=len(v['prompt'].strip())<=1800 for v in a) or len({v['role'] for v in a})!=len(a):return None
+        stamp=datetime.fromisoformat(str(row['updated']).replace('Z','+00:00'))
+        age=(datetime.now(timezone.utc)-stamp).total_seconds()
+        if age < -300:return None
+        return {**x,'url':url,'updated':row['updated'],'stale':age>86400,'provenance':'repository-reported claim'}
+    except (TypeError,ValueError,KeyError):return None
+
+def latest_reports(records):
+    reports={}
+    for row in sorted(records,key=recent_key,reverse=True):
+        report=parse_studio_report(row)
+        if report:reports.setdefault(report['role'],report)
+    return reports
+
 def summarize(p,review,fetch_enabled):
     stage=review.public['stage']
+    reports=latest_reports(p.get('records',[]))
     members=[]
     for role,name,bay,appointment in STAFF:
         tasks=[t for t in p.get('tasks',[]) if t['role']==role]
@@ -27,7 +59,10 @@ def summarize(p,review,fetch_enabled):
             d=t.get('dimensions',{})
             state=('stale' if t.get('stale') else 'blocked' if t.get('observed_blocker') or t.get('state')=='blocked' else 'decision' if d.get('readiness')=='await_decision' else 'review' if t.get('observed_delivery') or d.get('readiness')=='await_review' else 'ready' if t.get('eligible') else d.get('assignment') or t.get('state') or 'unknown')
         if appointment=='specialist trial' and not t:state='trial-held'
-        members.append(dict(role=role,name=name,bay=bay,appointment=appointment,state=state,task=t,art=role=='pixel-art'))
+        report=reports.get(role)
+        if report and state not in ('blocked','decision'):
+            state='stale' if report['stale'] else report['state']
+        members.append(dict(role=role,name=name,bay=bay,appointment=appointment,state=state,task=t,report=report,art=role=='pixel-art'))
     tasks=p.get('tasks',[])
     actions=[]
     for t in tasks:
@@ -39,6 +74,11 @@ def summarize(p,review,fetch_enabled):
         elif t.get('eligible'):kind='assignment'
         else:continue
         actions.append(dict(kind=kind,task=t['id'],role=t['role'],title=t['title'],refs=t.get('refs',[])[:3]))
+    for role,r in reports.items():
+        if r['stale']:continue
+        kind={'blocked':'blocker','delivered':'review','review':'review','decision':'decision','ready':'assignment'}.get(r['state'])
+        if kind and not any(a['role']==role and a['task']==r['work_order'] for a in actions):
+            actions.append(dict(kind=kind,task=r['work_order'],role=role,title=r['summary'],refs=[r['url']],next_action=r['next_action'],reported=True))
     actions.sort(key=lambda x:{'decision':0,'blocker':1,'review':2,'assignment':3}[x['kind']])
     records=sorted(p.get('records',[]),key=recent_key,reverse=True)
     records=[{k:r.get(k) for k in ('key','kind','title','state','updated','url','body','report')} for r in records[:100]]
@@ -46,7 +86,7 @@ def summarize(p,review,fetch_enabled):
     art=stage['bays']['lower-2']
     return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
-        actions=actions,tasks=tasks,records=records,outbox=p.get('studio_outbox',[]),sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
+        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),outbox=p.get('studio_outbox',[]),sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
 def wrap(app,engine,review,nonce,fetch=None):
     def wsgi(env,start):
