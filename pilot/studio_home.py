@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.parse import parse_qs
 from datetime import datetime,timezone
-import json,re
+import json,re,hashlib
 PROJECT='flyingdurian/Monolith-Studio'
 STAFF=(
  ('lead','Lead Developer','lead-top','configured'),
@@ -37,7 +37,8 @@ def parse_studio_report(row):
         stamp=datetime.fromisoformat(str(row['updated']).replace('Z','+00:00'))
         age=(datetime.now(timezone.utc)-stamp).total_seconds()
         if age < -300:return None
-        return {**x,'url':url,'updated':row['updated'],'stale':age>86400,'provenance':'repository-reported claim'}
+        digest=hashlib.sha256(json.dumps([url,row['updated'],x],sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        return {**x,'url':url,'updated':row['updated'],'stale':age>86400,'receipt':digest,'provenance':'repository-reported claim'}
     except (TypeError,ValueError,KeyError):return None
 
 def latest_reports(records):
@@ -46,6 +47,31 @@ def latest_reports(records):
         report=parse_studio_report(row)
         if report:reports.setdefault(report['role'],report)
     return reports
+
+def report_projection(p):
+    """Exact content-bound review receipts; repository claims are never execution proof."""
+    reviewed=p.get('studio_report_reviews',{})
+    result=[]
+    for row in sorted(p.get('records',[]),key=recent_key,reverse=True):
+        r=parse_studio_report(row)
+        if r:
+            result.append({**r,'reviewed':r['receipt'] in reviewed})
+    return result
+
+def queue_projection(p,reports):
+    """Correlate exact public work orders and role, never private queue identifiers.
+    Legacy items are not guessed. Conflicting reports remain reviewable claims."""
+    out=[]
+    for q in p.get('studio_outbox',[]):
+        ticket=q.get('work_order')
+        matches=[]
+        if ticket:
+            try:
+                start=datetime.fromisoformat(q['at'].replace('Z','+00:00'))
+                matches=[r for r in reports if r['work_order']==ticket and r['role']==q['role'] and datetime.fromisoformat(r['updated'].replace('Z','+00:00'))>=start]
+            except (ValueError,TypeError,KeyError):pass
+        out.append({**q,'return_report':matches[0] if len(matches)==1 else None,'return_conflict':len(matches)>1})
+    return out
 
 def suggestions(members,actions,reports):
     """Deterministic context-grounded drafts; never authorize or execute work."""
@@ -70,7 +96,9 @@ def suggestions(members,actions,reports):
 
 def summarize(p,review,fetch_enabled):
     stage=review.public['stage']
-    reports=latest_reports(p.get('records',[]))
+    all_reports=report_projection(p)
+    reports={}
+    for r in all_reports:reports.setdefault(r['role'],r)
     members=[]
     for role,name,bay,appointment in STAFF:
         tasks=[t for t in p.get('tasks',[]) if t['role']==role]
@@ -96,19 +124,20 @@ def summarize(p,review,fetch_enabled):
         else:continue
         actions.append(dict(kind=kind,task=t['id'],role=t['role'],title=t['title'],refs=t.get('refs',[])[:3]))
     for role,r in reports.items():
-        if r['stale']:continue
+        if r['stale'] or r['reviewed']:continue
         kind={'blocked':'blocker','delivered':'review','review':'review','decision':'decision','ready':'assignment'}.get(r['state'])
         if kind and not any(a['role']==role and a['task']==r['work_order'] for a in actions):
-            actions.append(dict(kind=kind,task=r['work_order'],role=role,title=r['summary'],refs=[r['url']],next_action=r['next_action'],reported=True))
+            actions.append(dict(kind=kind,task=r['work_order'],role=role,title=r['summary'],refs=[r['url']],next_action=r['next_action'],reported=True,receipt=r['receipt']))
     actions.sort(key=lambda x:{'decision':0,'blocker':1,'review':2,'assignment':3}[x['kind']])
     records=sorted(p.get('records',[]),key=recent_key,reverse=True)
-    records=[{k:r.get(k) for k in ('key','kind','title','state','updated','url','body','report')} for r in records[:100]]
+    by_url={r['url']:r for r in all_reports}
+    records=[{**{k:r.get(k) for k in ('key','kind','title','state','updated','url','body','report')},'studio_report':by_url.get(r.get('url'))} for r in records[:100]]
     geometry={k:{'rect':v['rect'],'label':v['label']} for k,v in stage['bays'].items()}
     art=stage['bays']['lower-2']
     drafts,recipients=suggestions(members,actions,reports)
     return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,drafts=drafts,suggested_recipients=recipients,
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
-        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),outbox=p.get('studio_outbox',[]),sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
+        actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue_projection(p,all_reports),sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
 def wrap(app,engine,review,nonce,fetch=None):
     def wsgi(env,start):

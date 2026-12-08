@@ -45,4 +45,33 @@ class Home(unittest.TestCase):
   self.assertTrue(all('docs/STUDIO-REPORT-1.md' in v for v in model['drafts'].values()))
   self.assertIn('do not start new production',model['drafts']['qa-trial'])
   self.assertEqual(self.e.get(PROJECT)['tasks'],[])
+ def test_receipt_and_ticket(self):
+  from studio_home import report_projection
+  action={'op':'studio_queue','items':[{'role':'lead','prompt':'Review current delivery'}]}
+  self.e.action(PROJECT,action)
+  q=self.e.get(PROJECT)['studio_outbox'][0]
+  self.assertRegex(q['work_order'],r'^STUDIO-[a-f0-9]{24}
+)
+  report=dict(version='1',project=PROJECT,role='lead',work_order=q['work_order'],state='review',summary='Source checked',next_action='Review report',blockers=[],deliveries=['PR #7'],assignments=[])
+  fence=chr(96)*3
+  row=dict(key='comment:22',kind='comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-22',updated=NOW(),body=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence)
+  with self.e.db:self.e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,row['key'],json.dumps(row)))
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  receipt=model['return_reports'][0]['receipt']
+  self.assertEqual(model['outbox'][0]['return_report']['receipt'],receipt)
+  self.assertEqual(model['actions'][0]['receipt'],receipt)
+  with self.assertRaises(ValueError):self.e.action('other/repo',{'op':'studio_review_report','receipt':receipt})
+  with self.assertRaises(ValueError):self.e.action(PROJECT,{'op':'studio_review_report','receipt':'0'*64})
+  self.e.action(PROJECT,{'op':'studio_review_report','receipt':receipt})
+  self.e.action(PROJECT,{'op':'studio_review_report','receipt':receipt})
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertTrue(model['return_reports'][0]['reviewed']);self.assertEqual(model['actions'],[])
+  self.assertEqual(self.e.get(PROJECT)['studio_outbox'][0],q)
+  self.assertEqual(len(self.e.get(PROJECT)['studio_report_reviews']),1)
+  report['summary']='Updated evidence'
+  row['body']=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence
+  with self.e.db:self.e.db.execute('UPDATE records SET data=? WHERE repo=? AND key=?',(json.dumps(row),PROJECT,row['key']))
+  model=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertFalse(model['return_reports'][0]['reviewed'])
+  self.assertNotEqual(model['actions'][0]['receipt'],receipt)
 if __name__=='__main__':unittest.main()

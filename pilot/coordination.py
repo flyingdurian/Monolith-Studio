@@ -144,6 +144,20 @@ class CoordinationStudio(Studio):
         p['briefing'] += [s for s in p.get('signals',{}).values() if not s['acknowledged']]
         return p
     def action(self,repo,a):
+        if a.get('op')=='studio_review_report':
+            from studio_home import PROJECT,report_projection
+            receipt=a.get('receipt')
+            if repo!=PROJECT or not isinstance(receipt,str) or not re.fullmatch(r'[0-9a-f]{64}',receipt):raise ValueError('Invalid report receipt')
+            with self.lock,self.db:
+                p=self.view(repo)
+                r=next((r for r in report_projection(p) if r['receipt']==receipt),None)
+                if r is None:raise ValueError('Report changed or unavailable; refresh before review')
+                raw=self.get(repo);reviewed=raw.setdefault('studio_report_reviews',{})
+                if receipt not in reviewed:
+                    if len(reviewed)>=500:raise ValueError('Report review limit reached')
+                    reviewed[receipt]=dict(url=r['url'],at=NOW(),role=r['role'],work_order=r['work_order'])
+                    self.save(raw);self.event(repo,'studio report reviewed',r['work_order']+' report acknowledged by Director; no approval or activation')
+            return
         if a.get('op')=='studio_queue':
             from studio_home import PROJECT,ROLE_NAMES
             items=a.get('items')
@@ -152,7 +166,10 @@ class CoordinationStudio(Studio):
                 p=self.get(repo);queue=p.setdefault('studio_outbox',[])
                 for v in items:
                     prompt=v['prompt'].strip();key=hashlib.sha256((repo+'\\0'+v['role']+'\\0'+prompt).encode()).hexdigest()
-                    if not any(q['id']==key for q in queue):queue.append(dict(id=key,role=v['role'],prompt=prompt,at=NOW(),state='queued-not-activated'))
+                    if not any(q['id']==key for q in queue):
+                        import secrets
+                        ticket='STUDIO-'+secrets.token_hex(12)
+                        queue.append(dict(id=key,role=v['role'],prompt=prompt,at=NOW(),state='queued-not-activated',work_order=ticket))
                 if len(queue)>100:raise ValueError('Outbox capacity reached; reconcile before adding')
                 self.save(p);self.event(repo,'studio outbox','Director queued instructions; no agent activated')
             return

@@ -51,7 +51,8 @@ def main():
     assert not page.locator('.formatted script').count()
     assert 'Image unavailable: Unsafe' in page.locator('.formatted').inner_text()
     page.get_by_role('button',name='Load image · Fixture').click()
-    page.wait_for_function('document.querySelector(".formatted img")?.naturalWidth>0')
+    page.locator('.formatted img').wait_for(state='visible')
+    assert page.locator('.formatted img').evaluate('(img) => img.complete && img.naturalWidth>0')
     page.locator('#close').click()
     page.get_by_role('button',name='Assets',exact=True).click()
     assert page.locator('.asset-preview').count()==2
@@ -68,6 +69,7 @@ def main():
     page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
     page.get_by_role('button',name='Notifications').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
+    assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()
