@@ -144,6 +144,18 @@ class CoordinationStudio(Studio):
         p['briefing'] += [s for s in p.get('signals',{}).values() if not s['acknowledged']]
         return p
     def action(self,repo,a):
+        if a.get('op')=='studio_queue':
+            from studio_home import PROJECT,ROLE_NAMES
+            items=a.get('items')
+            if repo!=PROJECT or not isinstance(items,list) or not 1<=len(items)<=4 or any(not isinstance(v,dict) or set(v)!={'role','prompt'} or v['role'] not in ROLE_NAMES or not isinstance(v['prompt'],str) or not 1<=len(v['prompt'].strip())<=4000 for v in items) or len({v['role'] for v in items})!=len(items):raise ValueError('Invalid scoped instruction batch')
+            with self.lock,self.db:
+                p=self.get(repo);queue=p.setdefault('studio_outbox',[])
+                for v in items:
+                    prompt=v['prompt'].strip();key=hashlib.sha256((repo+'\\0'+v['role']+'\\0'+prompt).encode()).hexdigest()
+                    if not any(q['id']==key for q in queue):queue.append(dict(id=key,role=v['role'],prompt=prompt,at=NOW(),state='queued-not-activated'))
+                if len(queue)>100:raise ValueError('Outbox capacity reached; reconcile before adding')
+                self.save(p);self.event(repo,'studio outbox','Director queued instructions; no agent activated')
+            return
         if a.get('op')=='director_dispatch_receipt':
             # Explicit human acknowledgement; no task state, activation or approval mutation.
             with self.lock,self.db:

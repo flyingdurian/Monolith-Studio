@@ -78,8 +78,10 @@ def create_hosted(private_root,origin,secret,store,fetch_factory=None):
                    apply_layout_plan,apply_layout_dispatch,apply_qa_a_result,apply_art_f_result):fn(e)
     def build(e,o,n):
         fetch=ScopedGitHub(REPOS,fetch_factory()) if fetch_factory else None
-        return create_app(e,office={hq.project:hq},offline=True,default_project=PILOT,room_catalogs={catalog.project:catalog},
+        from studio_home import wrap
+        app=create_app(e,office={hq.project:hq},offline=True,default_project=MONOLITH,room_catalogs={catalog.project:catalog},
             master02_review=review,director_sync=fetch is not None,hosted_origin=o,request_nonce=n,**({'fetch':fetch} if fetch else {}))
+        return wrap(app,e,review,n,fetch)
     return HostedApplication(origin,secret,REPOS,store,seed,build)
 
 def application_from_env():
