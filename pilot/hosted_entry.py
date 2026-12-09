@@ -92,8 +92,13 @@ class ReadOnlyGitHub:
         if not 0<len(content)<=65536:raise ValueError('Checkpoint size')
         return content.decode('utf-8')
 
-def create_hosted(private_root,origin,secret,store,fetch_factory=None):
+def create_hosted(private_root,origin,secret,store,fetch_factory=None,*,life_review_root=None):
     review,hq,catalog,seed_data=pinned_runtime(private_root)
+    # Explicit local review mount only. Existing deployment factory stays disabled.
+    life=None
+    if life_review_root is not None:
+        from life_review import LifeReview
+        life=LifeReview(life_review_root)
     def seed(e):
         upgrade(e,seed_data);apply_m12(e);seed_monolith(e);apply_reset(e);apply_direction_c(e);record_batch01(e,hq)
         for fn in (apply_art_decisions,apply_reported_dispatch,apply_capability_result,apply_followup_plan,
@@ -105,7 +110,7 @@ def create_hosted(private_root,origin,secret,store,fetch_factory=None):
         app=create_app(e,office={hq.project:hq},offline=True,default_project=MONOLITH,room_catalogs={catalog.project:catalog},
             master02_review=review,director_sync=fetch is not None,hosted_origin=o,request_nonce=n,**({'fetch':fetch} if fetch else {}))
         return wrap(app,e,review,n,fetch,hq=hq)
-    return HostedApplication(origin,secret,REPOS,store,seed,build,overtime_reader=(lambda:getattr(fetch_factory(),'overtime_read',None)) if fetch_factory else None,overtime_art=review.files['approved-base'])
+    return HostedApplication(origin,secret,REPOS,store,seed,build,overtime_reader=(lambda:getattr(fetch_factory(),'overtime_read',None)) if fetch_factory else None,overtime_art=review.files['approved-base'],life_review=life)
 
 def application_from_env():
     """Fail closed if any required deployment binding is missing."""

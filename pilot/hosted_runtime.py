@@ -75,13 +75,13 @@ def restore_snapshot(engine,raw,allowed):
 
 class HostedApplication:
     """Owner authentication BEFORE any storage, project data or artwork is accessed."""
-    def __init__(self,origin,secret,allowed,store,seed,make_app,overtime_reader=None,overtime_art=None):
+    def __init__(self,origin,secret,allowed,store,seed,make_app,overtime_reader=None,overtime_art=None,life_review=None):
         u=urlsplit(origin)
         if u.scheme!='https' or not u.hostname or u.username or u.password or u.path or u.query or u.fragment or origin!='https://'+u.netloc:raise ValueError('Exact HTTPS origin required')
         if not isinstance(secret,str) or len(secret)<32 or len(secret)>256 or any(ord(c)<33 or ord(c)>126 for c in secret):raise ValueError('High-entropy owner secret required')
         if not allowed or any(not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',v) for v in allowed):raise ValueError('Explicit repository allowlist required')
         self.origin=origin;self.host=u.netloc;self.allowed=frozenset(allowed);self.store=store;self.seed=seed;self.make_app=make_app
-        self.overtime_reader=overtime_reader;self.overtime_art=overtime_art
+        self.overtime_reader=overtime_reader;self.overtime_art=overtime_art;self.life_review=life_review
         self.auth_hash=hashlib.sha256(('director:'+secret).encode()).digest()
         self.nonce=hmac.new(secret.encode(),('monolith:csrf:'+origin).encode(),hashlib.sha256).hexdigest()
     def authorized(self,env):
@@ -98,6 +98,13 @@ class HostedApplication:
         if not self.authorized(env):return error('401 Unauthorized','Owner authentication required',[('WWW-Authenticate','Basic realm="Monolith Studio private test", charset="UTF-8"')])
         method=env.get('REQUEST_METHOD');path=env.get('PATH_INFO','')
         if method not in ('GET','POST'):return error('405 Method Not Allowed','Method not allowed')
+        # Optional, private review candidate, explicitly project-scoped and read-only.
+        if path=='/life-review' or path.startswith('/life-review/'):
+            if self.life_review is None:return error('404 Not Found','Review not enabled')
+            if 'flyingdurian/Monolith-Studio' not in self.allowed:return error('403 Forbidden','Project not allowed')
+            status,mime,raw=self.life_review.route(path,env.get('QUERY_STRING',''),method)
+            start(status,[('Content-Type',mime),('Content-Length',str(len(raw))),*security])
+            return [raw]
         # Isolated Overtime read-only workspace; same owner boundary, no live snapshot.
         from overtime_home import read_route
         result=read_route(path,env.get('QUERY_STRING',''),method,self.overtime_reader,self.overtime_art)
