@@ -29,7 +29,14 @@ def refresh(fetch=read_public):
     return dict(project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub public main, pinned commit',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
 def read_route(path,query,method):
     if path not in ('/overtime','/api/overtime','/api/overtime/refresh'): return None
-    if method!='GET' or query: return '403 Forbidden','application/json',b'{"error":"Invalid Overtime request"}'
+    # Fixed read-only workspace: hosting/navigation metadata cannot select a repository.
+    # Explicit foreign/ambiguous project scopes remain denied.
+    from urllib.parse import parse_qs
+    try:
+        scopes=parse_qs(query,keep_blank_values=True,max_num_fields=64).get('project',[])
+    except (ValueError,TypeError):
+        scopes=[None]
+    if method!='GET' or (scopes and scopes!=[PROJECT]): return '403 Forbidden','application/json',b'{"error":"Invalid Overtime request"}'
     if path=='/overtime': return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
     try:
         obj=seed() if path=='/api/overtime' else refresh()

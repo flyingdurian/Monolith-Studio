@@ -34,3 +34,11 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(call('/api/overtime',False)[0],'401 Unauthorized')
   status,h,raw=call('/api/overtime');self.assertEqual(status,'200 OK');self.assertEqual(h['Cache-Control'],'no-store, private');self.assertEqual(json.loads(raw)['project'],PROJECT)
   self.assertEqual(call('/overtime')[0],'200 OK');self.assertEqual(call('/api/overtime',method='POST')[0],'403 Forbidden');self.assertEqual(call('/api/overtime',query='project=other/repo')[0],'403 Forbidden')
+
+ def test_host_navigation_metadata(self):
+  for path in ('/overtime','/api/overtime'):
+   for query in ('utm_source=chatgpt.com','foo=bar','__vercel_path=/overtime','project='+PROJECT+'&foo=bar'):
+    self.assertEqual(read_route(path,query,'GET'),read_route(path,'','GET'))
+   for query in ('project=','project=other/repo','project='+PROJECT+'&project='+PROJECT,'project='+PROJECT+'&project=other/repo','&'.join('x=1' for _ in range(65))):
+    self.assertEqual(read_route(path,query,'GET')[0],'403 Forbidden')
+   self.assertEqual(read_route(path,'foo=bar','POST')[0],'403 Forbidden')
