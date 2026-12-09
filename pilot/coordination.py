@@ -144,6 +144,64 @@ class CoordinationStudio(Studio):
         p['briefing'] += [s for s in p.get('signals',{}).values() if not s['acknowledged']]
         return p
     def action(self,repo,a):
+        if a.get('op')=='studio_review_report':
+            from studio_home import PROJECT,report_projection
+            receipt=a.get('receipt')
+            if repo!=PROJECT or not isinstance(receipt,str) or not re.fullmatch(r'[0-9a-f]{64}',receipt):raise ValueError('Invalid report receipt')
+            with self.lock,self.db:
+                p=self.view(repo)
+                r=next((r for r in report_projection(p) if r['receipt']==receipt),None)
+                if r is None:raise ValueError('Report changed or unavailable; refresh before review')
+                raw=self.get(repo);reviewed=raw.setdefault('studio_report_reviews',{})
+                if receipt not in reviewed:
+                    if len(reviewed)>=500:raise ValueError('Report review limit reached')
+                    reviewed[receipt]=dict(url=r['url'],at=NOW(),role=r['role'],work_order=r['work_order'])
+                    self.save(raw);self.event(repo,'studio report reviewed',r['work_order']+' report acknowledged by Director; no approval or activation')
+            return
+        if a.get('op')=='studio_handoff_select':
+            from studio_home import PROJECT,ROLE_NAMES,queue_projection,report_projection
+            role=a.get('role');ticket=a.get('work_order')
+            if repo!=PROJECT or role not in ROLE_NAMES or not isinstance(ticket,str) or not re.fullmatch(r'STUDIO-[0-9a-f]{24}',ticket):raise ValueError('Invalid handoff selection')
+            with self.lock,self.db:
+                p=self.view(repo)
+                matches=[q for q in queue_projection(p,report_projection(p)) if q.get('work_order')==ticket and q['role']==role]
+                if len(matches)!=1 or matches[0]['return_report'] or matches[0]['return_conflict']:raise ValueError('Ticket is no longer uniquely awaiting activation')
+                raw=self.get(repo);raw['studio_handoff']=dict(role=role,work_order=ticket,selected_at=NOW())
+                self.save(raw);self.event(repo,'studio handoff selected',ticket+' selected for normal chat; no activation')
+            return
+        if a.get('op')=='studio_queue':
+            from studio_home import PROJECT,ROLE_NAMES,queue_projection,report_projection,instruction_eligibility,instruction_key
+            items=a.get('items')
+            if repo!=PROJECT or not isinstance(items,list) or not 1<=len(items)<=4 or any(not isinstance(v,dict) or set(v)!={'role','prompt'} or v['role'] not in ROLE_NAMES or not isinstance(v['prompt'],str) or not 1<=len(v['prompt'].strip())<=4000 for v in items) or len({v['role'] for v in items})!=len(items):raise ValueError('Invalid scoped instruction batch')
+            with self.lock,self.db:
+                # Check the complete batch before any mutation. Pending repeats are
+                # idempotent; returned, reviewed, conflicting and unlinked work is not reissued.
+                view=self.view(repo);projected=queue_projection(view,report_projection(view))
+                states=[instruction_eligibility(projected,v['role'],v['prompt']) for v in items]
+                if any(state not in ('new','pending') for state in states):raise ValueError('Instruction already returned, conflicted or unlinked; prepare a distinct assignment')
+                if all(state=='pending' for state in states):return
+                p=self.get(repo);queue=p.setdefault('studio_outbox',[])
+                for v,state in zip(items,states):
+                    if state=='new':
+                        prompt=v['prompt'].strip();key=instruction_key(repo,v['role'],prompt)
+                        import secrets
+                        ticket='STUDIO-'+secrets.token_hex(12)
+                        queue.append(dict(id=key,role=v['role'],prompt=prompt,at=NOW(),state='queued-not-activated',work_order=ticket))
+                if len(queue)>100:raise ValueError('Outbox capacity reached; reconcile before adding')
+                self.save(p);self.event(repo,'studio outbox','Director queued instructions; no agent activated')
+            return
+        if a.get('op')=='director_dispatch_receipt':
+            # Explicit human acknowledgement; no task state, activation or approval mutation.
+            with self.lock,self.db:
+                p=self.get(repo);role=a.get('role');prompt=a.get('prompt')
+                if not isinstance(role,str) or role=='director' or role not in p['roles'] or not isinstance(prompt,str) or not prompt.strip() or len(prompt)>12000:raise ValueError('Invalid scoped manual dispatch receipt')
+                key=hashlib.sha256((repo+'\\0'+role+'\\0'+prompt).encode()).hexdigest()
+                receipts=p.setdefault('director_dispatch_receipts',[])
+                if not any(r['id']==key for r in receipts):
+                    receipts.append(dict(id=key,role=role,prompt=prompt,at=NOW(),state='director-reported-sent'))
+                    p['director_dispatch_receipts']=receipts[-100:]
+                    self.save(p);self.event(repo,'director manual dispatch',role+' prompt reported sent; execution unknown')
+                return
         if a.get('op')=='configure_prefixes':
             with self.lock,self.db:
                 p=self.get(repo);m=a.get('prefixes')

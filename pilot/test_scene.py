@@ -26,6 +26,10 @@ def runtime_fixture(root):
     mask=png(30,30);(root/'test-mask.png').write_bytes(mask)
     m['assets'].append(dict(id='test-mask',path='test-mask.png',size=[30,30],sha256=hashlib.sha256(mask).hexdigest(),filter='nearest',license='test-only synthetic data',provenance='input diagnostic fixture'))
     m['layers'].append(dict(asset='test-mask',rect=[626,674,30,30],z=121))
+    # Synthetic shadow fixture: visible below the moving actor, separate from all art.
+    shadow=png(48,12,lambda x,y:b'\x10\x20\x30\xff');(root/'test-shadow.png').write_bytes(shadow)
+    m['assets'].append(dict(id='test-shadow',path='test-shadow.png',size=[48,12],sha256=hashlib.sha256(shadow).hexdigest(),filter='nearest',license='test-only synthetic data',provenance='shadow following diagnostic'))
+    m['actors'][1]['contact_shadow']=dict(asset='test-shadow',anchor=[24,6],offset=[0,5])
     (root/'scene.json').write_text(json.dumps(m))
     return m
 
@@ -39,6 +43,14 @@ class SceneTests(unittest.TestCase):
   a=self.m['actors'][0];a['clips']['walk']={**a['clips']['idle'],'stride':80};self.write();self.assertEqual(ScenePack(self.root).public['actors'][0]['clips']['walk']['stride'],80)
   a['clips']['walk']['stride']=0;self.write();self.assertRaises(ValueError,ScenePack,self.root)
   a['clips']['walk']['stride']=80;a['clips']['walk']['loop']=False;self.write();self.assertRaises(ValueError,ScenePack,self.root)
+ def test_contact_shadow(self):
+  self.m['version']='1.1';a=self.m['actors'][0];a['depth']='feet';b=png(128,40);(self.root/'contact.png').write_bytes(b)
+  asset=dict(id='contact',path='contact.png',size=[128,40],sha256=hashlib.sha256(b).hexdigest(),filter='linear',license='synthetic fixture',provenance='test');self.m['assets'].append(asset)
+  a['contact_shadow']=dict(asset='contact',anchor=[64,20],offset=[0,0]);self.write();self.assertEqual(ScenePack(self.root).public['actors'][0]['contact_shadow']['asset'],'contact')
+  self.m['layers'].append(dict(asset='contact',rect=[0,0,128,40],z=0));self.write();self.assertRaises(ValueError,ScenePack,self.root)
+  alias={**asset,'id':'contact-alias'};self.m['assets'].append(alias);self.m['layers'][-1]['asset']='contact-alias';self.write();self.assertRaises(ValueError,ScenePack,self.root)
+  self.m['layers'].pop();a['contact_shadow']['anchor']=[129,20];self.write();self.assertRaises(ValueError,ScenePack,self.root)
+  a['contact_shadow']['anchor']=[64,20];a['depth']='fixed';self.write();self.assertRaises(ValueError,ScenePack,self.root)
  def test_hash(self):
   self.m['assets'][0]['sha256']='0'*64;self.write();self.assertRaises(ValueError,ScenePack,self.root)
  def test_path_escape(self):
