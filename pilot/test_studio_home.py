@@ -64,6 +64,8 @@ class Home(unittest.TestCase):
   model=summarize(self.e.view(PROJECT),self.review,True)
   receipt=model['return_reports'][0]['receipt']
   self.assertEqual(model['outbox'][0]['return_report']['receipt'],receipt)
+  self.assertEqual(model['outbox'][0]['lifecycle'],'returned')
+  self.assertEqual(model['outbox'][0]['state'],'queued-not-activated')
   self.assertEqual(model['actions'][0]['receipt'],receipt)
   with self.assertRaises(ValueError):self.e.action('other/repo',{'op':'studio_review_report','receipt':receipt})
   with self.assertRaises(ValueError):self.e.action(PROJECT,{'op':'studio_review_report','receipt':'0'*64})
@@ -71,6 +73,7 @@ class Home(unittest.TestCase):
   self.e.action(PROJECT,{'op':'studio_review_report','receipt':receipt})
   model=summarize(self.e.view(PROJECT),self.review,True)
   self.assertTrue(model['return_reports'][0]['reviewed']);self.assertEqual(model['actions'],[])
+  self.assertEqual(model['outbox'][0]['lifecycle'],'reviewed')
   self.assertEqual(model['members'][0]['state'],'reviewed')
   self.assertEqual(model['queue_summary'],dict(pending=0,conflicts=0,legacy=0,returned=1))
   self.assertEqual(self.e.get(PROJECT)['studio_outbox'][0],q)
@@ -106,4 +109,15 @@ class Home(unittest.TestCase):
   self.assertEqual(self.e.get(PROJECT)['tasks'],[])
   raw=self.e.get(PROJECT);raw['studio_handoff']['selected_at']='2000-01-01T00:00:00Z';self.e.save(raw)
   self.assertIsNone(summarize(self.e.view(PROJECT),self.review,True)['handoff'])
+ def test_lifecycle_projection(self):
+  from studio_home import queue_projection
+  q=dict(role='lead',work_order='STUDIO-'+'a'*24,at='2026-01-01T00:00:00+00:00',state='queued-not-activated')
+  r=dict(role='lead',work_order=q['work_order'],updated='2026-01-02T00:00:00+00:00',reviewed=False)
+  p={'studio_outbox':[q,{'role':'lead','state':'queued-not-activated'}]}
+  for reports,expected in [([], 'pending'),([r],'returned'),([{**r,'reviewed':True}],'reviewed'),([r,r],'conflict'),([{**r,'role':'pixel-art'}],'pending'),([{**r,'updated':'2025-01-01T00:00:00+00:00'}],'pending')]:
+   result=queue_projection(p,reports)
+   self.assertEqual(result[0]['lifecycle'],expected)
+   self.assertEqual(result[1]['lifecycle'],'legacy')
+   self.assertEqual(q['state'],'queued-not-activated')
+   self.assertNotIn('lifecycle',q)
 if __name__=='__main__':unittest.main()
