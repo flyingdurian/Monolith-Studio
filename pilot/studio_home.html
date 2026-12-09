@@ -47,16 +47,17 @@ const initials={lead:'LD','pixel-art':'PA','qa-trial':'QA','animation-trial':'AN
 function portrait(role,klass='profile-mark'){const box=E('span');box.className=klass;box.textContent=initials[role]||'·';if(data.portraits?.[role]){const im=E('img');im.alt='';im.src='/home-portraits/'+role+scope;im.onload=()=>box.replaceChildren(im);im.onerror=()=>{};}return box}
 function directorDesk(){const x=open('Creative Director');const top=E('div');top.className='station-profile';top.append(portrait('director'),E('p','Your workspace · Human approval and coordination'));x.append(top,E('p',(data.actions.length||0)+' recorded actions need attention. '+(data.queue_summary?.pending||0)+' ticketed assignments awaiting activation.'),B('Open Director inbox',()=>tab('inbox')),B('Review suggested Lead instruction',()=>detail('lead')))}
 const lifecycleLabels={legacy:'Legacy queue · unlinked',conflict:'Conflicting reports',returned:'Report received · awaiting review',reviewed:'Report reviewed',pending:'Awaiting normal-chat confirmation'};
-function launchWindow(){const w=window.open('about:blank','_blank');if(w){w.opener=null;}return w}
+function closeLaunch(w){try{if(w&&!w.closed)w.close()}catch{}}
+function launchWindow(){let w=null;try{w=window.open('about:blank','_blank');if(w)w.opener=null;return w}catch{closeLaunch(w);return null}}
 async function openTicket(q,msg,b,w=launchWindow()){
  b.disabled=true;
  try{await post('/api/action',{op:'studio_handoff_select',role:q.role,work_order:q.work_order});await load(false);
  if(data.handoff?.role!==q.role||data.handoff?.work_order!==q.work_order)throw Error('Handoff selection changed or could not be confirmed. Open the inbox and retry.');
  msg.textContent='Selected '+q.work_order+' · opening ChatGPT.';
  const url=data.plugin_url||'https://chatgpt.com/plugins';
- if(w&&!w.closed){w.location.replace(url);msg.textContent='Selected '+q.work_order+' · ChatGPT opened separately. Confirm execution there.'}
- else{msg.replaceChildren(document.createTextNode('Selection saved; browser blocked the new tab. '),openPlugin())}b.disabled=false;
- }catch(e){if(w&&!w.closed)w.close();msg.textContent=e.message;b.disabled=false}
+ let requested=false;try{if(w&&!w.closed){w.location.replace(url);requested=true}}catch{closeLaunch(w)}
+ msg.replaceChildren(document.createTextNode('Selected '+q.work_order+(requested?' · separate ChatGPT tab requested. If it did not open, use this link. ':' · open ChatGPT using this link. ')),openPlugin());b.disabled=false;
+ }catch(e){closeLaunch(w);msg.textContent=e.message;b.disabled=false}
 }
 function handoffCard(m){const x=E('div');x.className='station-card';const qs=data.outbox.filter(q=>q.role===m.role&&q.work_order&&!q.return_report&&!q.return_conflict);const conflict=data.outbox.some(q=>q.role===m.role&&q.return_conflict);
  if(conflict){x.append(E('h3','Resolve conflicting reports'),E('p','Review the outbox before preparing another assignment.'),B('Inspect outbox',()=>tab('inbox')));return x}
@@ -67,9 +68,9 @@ function handoffCard(m){const x=E('div');x.className='station-card';const qs=dat
  const msg=E('p');msg.setAttribute('role','status');
  const launch=B('Queue instruction and open ChatGPT',async()=>{const w=launchWindow();launch.disabled=true;try{await post('/api/action',{op:'studio_queue',items:[{role:m.role,prompt}]});await load(false);
  const tickets=data.outbox.filter(q=>q.role===m.role&&q.prompt===prompt&&q.work_order&&!q.return_report&&!q.return_conflict);
- if(tickets.length!==1){if(w&&!w.closed)w.close();msg.textContent='No unique pending ticket found. Inspect the outbox; the plugin has not been opened.';launch.disabled=false;return}
+ if(tickets.length!==1){closeLaunch(w);msg.textContent='No unique pending ticket found. Inspect the outbox; the plugin has not been opened.';launch.disabled=false;return}
  await openTicket(tickets[0],msg,launch,w)
- }catch(e){if(w&&!w.closed)w.close();launch.disabled=false;msg.textContent=e.message}});launch.className='primary';launch.disabled=!prompt;x.append(launch,msg,E('p','Queues the displayed instruction and opens the private plugin in a separate tab, keeping the studio available. You still confirm execution in normal chat. No other chat is activated.'),B('Edit or prepare a batch',()=>compose([m.role])));return x}
+ }catch(e){closeLaunch(w);launch.disabled=false;msg.textContent=e.message}});launch.className='primary';launch.disabled=!prompt;x.append(launch,msg,E('p','Queues the displayed instruction and opens the private plugin in a separate tab, keeping the studio available. You still confirm execution in normal chat. No other chat is activated.'),B('Edit or prepare a batch',()=>compose([m.role])));return x}
 function detail(role){if(role==='director'){directorDesk();return}const m=data.members.find(x=>x.role===role);if(!m)return;selected=role;const x=open(m.name);const top=E('div');top.className='station-profile';top.append(portrait(role),E('p',status(m)+' · '+m.appointment));x.append(top,handoffCard(m));if(m.report){const d=E('details');d.append(E('summary','Last specialist report'),reportDetails(m.report));x.append(d)}if(m.task){const d=E('details');d.append(E('summary','Recorded assignment'),taskDetails(m.task));x.append(d)}x.append(E('p',m.art?'Existing matching seated illustration.':data.portraits?.[role]?'Original character portrait; seated artwork not yet verified.':'Role marker only; matching character artwork not yet verified.'));}
 function recordTitle(r){if(r.kind!=='comment')return r.title||r.key||'Record';const heading=String(r.body||'').split('\n').find(l=>/^#{1,3} +\S/.test(l));return heading?heading.replace(/^#+ +/,'').slice(0,110):String(r.body||'Repository comment').replace(/\s+/g,' ').slice(0,95)}
 // Render a bounded Markdown subset using DOM text nodes only. No arbitrary HTML.
