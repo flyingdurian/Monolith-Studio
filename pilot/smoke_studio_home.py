@@ -105,7 +105,10 @@ def main():
     page.locator('#close').click()
     # A genuinely distinct single-recipient instruction must select its own ticket
     # and launch the intercepted destination while retaining the studio tab.
-    page.context.route('https://chatgpt.com/',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Normal chat destination fixture</p>'))
+    lead_url='https://chatgpt.com/g/g-p-'+'a'*32+'/c/11111111-1111-4111-8111-111111111111'
+    art_url='https://chatgpt.com/c/22222222-2222-4222-8222-222222222222'
+    page.context.route('https://chatgpt.com/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Private conversation fixture</p>'))
+    assert page.evaluate("['https://chatgpt.com/','https://chatgpt.com/share/11111111-1111-4111-8111-111111111111','https://evil.example/c/11111111-1111-4111-8111-111111111111','https://chatgpt.com/c/11111111-1111-4111-8111-111111111111?prompt=test','https://chatgpt.com/c/11111111-1111-4111-8111-111111111111#fragment'].every(v=>validDestination(v)===null)")
     origin=page.url
     page.locator('#team button').filter(has_text='Lead Developer').click()
     page.get_by_role('button',name='Prepare a distinct instruction').click()
@@ -116,16 +119,36 @@ def main():
     assert 'Instruction is no longer new' in page.locator('#drawerBody').inner_text()
     assert len(page.context.pages)==1
     lead_input.fill('Verify distinct synthetic Lead handoff evidence only')
+    page.get_by_role('button',name='Queue single instruction and open ChatGPT').click()
+    page.get_by_text('Not configured. Navigation',exact=False).wait_for()
+    assert len(page.context.pages)==1
+    assert page.get_by_role('button',name='Copy continuation prompt').count()==0
+    saved=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    page.get_by_role('button',name='Configure private destination',exact=True).click()
+    address=page.locator('input[aria-label="Private conversation address"]')
+    address.fill(lead_url)
+    page.get_by_role('button',name='Save private destination').click()
+    assert 'confirm project membership' in page.locator('#drawerBody').inner_text()
+    page.get_by_role('checkbox').check()
+    address.fill('https://chatgpt.com/share/11111111-1111-4111-8111-111111111111')
+    page.get_by_role('button',name='Save private destination').click()
+    assert 'Shared links' in page.locator('#drawerBody').inner_text()
+    address.fill(lead_url)
+    page.get_by_role('button',name='Save private destination').click()
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
     with page.context.expect_page() as lead_opened:
-     page.get_by_role('button',name='Queue single instruction and open ChatGPT').click()
+     page.get_by_role('button',name='Reselect ticket and open ChatGPT').click()
     lead_popup=lead_opened.value
-    lead_popup.wait_for_url('https://chatgpt.com/')
-    lead_popup.get_by_text('Normal chat destination fixture').wait_for()
+    lead_popup.wait_for_url(lead_url)
+    lead_popup.get_by_text('Private conversation fixture').wait_for()
     assert page.url==origin
     lead_model=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
     pending_lead=[q for q in lead_model['outbox'] if q['role']=='lead' and q['lifecycle']=='pending']
     assert len(pending_lead)==1 and lead_model['handoff']['work_order']==pending_lead[0]['work_order']
     assert lead_model['outbox'][0]==original['outbox'][0]
+    assert lead_model['outbox']==saved['outbox']
+    assert lead_url not in json.dumps(lead_model)
+    assert page.evaluate("destination('lead')")==lead_url
     assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
     assert page.locator('#drawerBody textarea[aria-label="Instruction for Lead Developer"]').count()==0
     assert pending_lead[0]['work_order'] in page.locator('#drawerBody').inner_text()
@@ -142,7 +165,7 @@ def main():
     page.get_by_role('button',name='Return to studio',exact=True).click()
     page.get_by_role('button',name='Notifications').click()
     assert 'Awaiting normal-chat confirmation' in page.locator('#drawerBody').inner_text()
-    assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
+    assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==0
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Lead Developer').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
@@ -152,17 +175,25 @@ def main():
     assert pending_lead[0]['work_order'] in page.locator('#drawerBody').inner_text()
     page.get_by_role('button',name='Return to studio',exact=True).click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
+    page.get_by_role('button',name='Configure private destination',exact=True).click()
+    address=page.locator('input[aria-label="Private conversation address"]')
+    address.fill(lead_url)
+    page.get_by_role('checkbox').check()
+    page.get_by_role('button',name='Save private destination').click()
+    assert 'already bound' in page.locator('#drawerBody').inner_text()
+    address.fill(art_url)
+    page.get_by_role('button',name='Save private destination').click()
     # Intercept only the destination; the private WSGI write is not mocked.
     # The permitted-popup path must really create a distinct browser page.
     assert page.evaluate("typeof window.open === 'function' && typeof openDrawer === 'function' && window.open !== openDrawer")
     with page.context.expect_page() as opened:
      page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
     popup=opened.value
-    popup.wait_for_url('https://chatgpt.com/')
-    popup.get_by_text('Normal chat destination fixture').wait_for()
-    fallback=page.get_by_role('link',name='Open normal ChatGPT chat')
+    popup.wait_for_url(art_url)
+    popup.get_by_text('Private conversation fixture').wait_for()
+    fallback=page.get_by_role('link',name='Open configured private conversation')
     fallback.wait_for(state='visible')
-    assert fallback.get_attribute('href')=='https://chatgpt.com/'
+    assert fallback.get_attribute('href')==art_url
     assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
     assert 'Execution not confirmed' in page.locator('#drawerBody').inner_text()
     assert fallback.get_attribute('target')=='_blank'
@@ -187,7 +218,7 @@ def main():
     page.evaluate("() => { window.open = () => null; }")
     page.get_by_role('button',name='Reopen ChatGPT for this ticket').click()
     page.get_by_text('New tab unavailable.',exact=False).wait_for()
-    assert page.get_by_role('link',name='Open normal ChatGPT chat').get_attribute('target')=='_blank'
+    assert page.get_by_role('link',name='Open configured private conversation').get_attribute('target')=='_blank'
     # Simulate an expired selection response without changing fixture storage.
     page.route('**/api/home?*',lambda route:route.fulfill(response=route.fetch(),json={**model,'handoff':None}))
     page.get_by_role('button',name='Return to studio',exact=True).click()
@@ -195,7 +226,7 @@ def main():
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     page.get_by_role('button',name='Continue saved assignment').click()
     assert 'Selection not current' in page.locator('#drawerBody').inner_text()
-    assert page.get_by_role('link',name='Open normal ChatGPT chat').count()==0
+    assert page.get_by_role('link',name='Open configured private conversation').count()==0
     assert page.get_by_role('button',name='Reselect ticket and open ChatGPT').count()==1
     page.unroute('**/api/home?*')
     page.evaluate("() => { window.open = () => null; }")
@@ -204,6 +235,10 @@ def main():
     print('Persistent receipt, exact continuation and expired selection recovery verified',flush=True)
     after=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
     assert after['outbox']==model['outbox']
+    assert art_url not in json.dumps(after) and lead_url not in json.dumps(after)
+    assert page.evaluate("destination('lead')")==lead_url
+    assert page.evaluate("destination('pixel-art')")==art_url
+    print('Private role binding, invalid/shared URL rejection, local persistence and unconfigured fail-closed routing verified',flush=True)
     assert after['handoff']['work_order']==model['handoff']['work_order']
     assert page.url==origin
     assert not errors,errors
