@@ -69,6 +69,29 @@ class ReadOnlyGitHub:
             if not more:return rows
         raise ValueError('Pagination limit; cached snapshot retained')
 
+    def overtime_read(self,url):
+        """Dedicated private Overtime read capability; no general scope expansion."""
+        from overtime_home import PROJECT,ROLES
+        import base64,re
+        branch='https://api.github.com/repos/'+PROJECT+'/branches/main'
+        paths={'STATUS.md','PROJECT.md'}|{'roles/'+r+'.md' for r in ROLES}
+        raw=re.fullmatch(r'https://raw\.githubusercontent\.com/'+re.escape(PROJECT)+r'/([0-9a-f]{40})/studio/(.+)',url)
+        if url==branch: target=branch
+        elif raw and raw[2] in paths: target='https://api.github.com/repos/'+PROJECT+'/contents/studio/'+raw[2]+'?ref='+raw[1]
+        else: raise ValueError('Overtime read outside fixed scope')
+        remaining=self.deadline-time.monotonic()
+        if remaining<=0:raise ValueError('Overtime refresh deadline')
+        request=urllib.request.Request(target,headers={'Authorization':'Bearer '+self.token,'Accept':'application/vnd.github+json','User-Agent':'Monolith-Studio-private-test','X-GitHub-Api-Version':'2022-11-28'},method='GET')
+        with self.opener.open(request,timeout=min(5,remaining)) as response:
+            data=response.read(200001)
+            if len(data)>200000:raise ValueError('Overtime response too large')
+        if url==branch:return data.decode('utf-8')
+        obj=json.loads(data)
+        if obj.get('type')!='file' or obj.get('encoding')!='base64':raise ValueError('Expected checkpoint file')
+        content=base64.b64decode(''.join(obj['content'].split()),validate=True)
+        if not 0<len(content)<=65536:raise ValueError('Checkpoint size')
+        return content.decode('utf-8')
+
 def create_hosted(private_root,origin,secret,store,fetch_factory=None):
     review,hq,catalog,seed_data=pinned_runtime(private_root)
     def seed(e):
@@ -82,7 +105,7 @@ def create_hosted(private_root,origin,secret,store,fetch_factory=None):
         app=create_app(e,office={hq.project:hq},offline=True,default_project=MONOLITH,room_catalogs={catalog.project:catalog},
             master02_review=review,director_sync=fetch is not None,hosted_origin=o,request_nonce=n,**({'fetch':fetch} if fetch else {}))
         return wrap(app,e,review,n,fetch,hq=hq)
-    return HostedApplication(origin,secret,REPOS,store,seed,build)
+    return HostedApplication(origin,secret,REPOS,store,seed,build,overtime_reader=(lambda:getattr(fetch_factory(),'overtime_read',None)) if fetch_factory else None,overtime_art=review.files['approved-base'])
 
 def application_from_env():
     """Fail closed if any required deployment binding is missing."""

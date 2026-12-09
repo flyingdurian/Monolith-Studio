@@ -17,29 +17,36 @@ def read_public(url):
         return data.decode('utf-8')
 def seed():
     return json.loads((ROOT/'overtime_seed.json').read_text(encoding='utf-8'))
-def refresh(fetch=read_public):
+def refresh(fetch=read_public,since=None):
     branch=json.loads(fetch('https://api.github.com/repos/'+PROJECT+'/branches/main'))
     sha=branch['commit']['sha']
     if not isinstance(sha,str) or not re.fullmatch('[0-9a-f]{40}',sha): raise ValueError('Invalid commit')
+    if since==sha:return dict(project=PROJECT,commit=sha,unchanged=True,checked_at=datetime.now(timezone.utc).isoformat())
     base='https://raw.githubusercontent.com/'+PROJECT+'/'+sha+'/studio/'
     paths=['STATUS.md','PROJECT.md']+['roles/'+r+'.md' for r in ROLES]
     with ThreadPoolExecutor(max_workers=6) as pool:
         rows=list(pool.map(lambda p:fetch(base+p),paths))
     if not all(isinstance(r,str) and 0<len(r)<=65536 for r in rows): raise ValueError('Invalid checkpoint')
-    return dict(project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub public main, pinned commit',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
-def read_route(path,query,method):
-    if path not in ('/overtime','/api/overtime','/api/overtime/refresh'): return None
-    # Fixed read-only workspace: hosting/navigation metadata cannot select a repository.
-    # Explicit foreign/ambiguous project scopes remain denied.
+    return dict(project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
+def read_route(path,query,method,reader_factory=None,art=None):
+    if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/overtime-art/base.png'): return None
     from urllib.parse import parse_qs
     try:
-        scopes=parse_qs(query,keep_blank_values=True,max_num_fields=64).get('project',[])
+        q=parse_qs(query,keep_blank_values=True,max_num_fields=64);scopes=q.get('project',[]);since=q.get('since',[])
+        valid_since=not since or (len(since)==1 and re.fullmatch('[0-9a-f]{40}',since[0]))
     except (ValueError,TypeError):
-        scopes=[None]
-    if method!='GET' or (scopes and scopes!=[PROJECT]): return '403 Forbidden','application/json',b'{"error":"Invalid Overtime request"}'
-    if path=='/overtime': return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
+        scopes=[None];since=[];valid_since=False
+    if method!='GET' or (scopes and scopes!=[PROJECT]) or not valid_since:return '403 Forbidden','application/json',b'{"error":"Invalid Overtime request"}'
+    if path=='/overtime':return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
+    if path=='/overtime-art/base.png':
+        return ('200 OK','image/png',art) if art else ('404 Not Found','application/json',b'{"error":"Shared artwork unavailable"}')
+    if path=='/api/overtime':
+        obj=seed();obj['historical']=True;obj['source']='Historical onboarding snapshot; awaiting authenticated refresh'
+        return '200 OK','application/json',json.dumps(obj,ensure_ascii=False).encode()
     try:
-        obj=seed() if path=='/api/overtime' else refresh()
+        fetch=reader_factory() if reader_factory else None
+        if not callable(fetch):raise ValueError('Private reader unavailable')
+        obj=refresh(fetch,since[0] if since else None)
         return '200 OK','application/json',json.dumps(obj,ensure_ascii=False).encode()
     except Exception:
-        return '503 Service Unavailable','application/json',b'{"error":"Repository refresh unavailable; retain last verified snapshot"}'
+        return '503 Service Unavailable','application/json',b'{"error":"Authenticated Overtime refresh unavailable; verify read-only GitHub access. Last snapshot retained."}'

@@ -42,3 +42,24 @@ class OvertimeHome(unittest.TestCase):
    for query in ('project=','project=other/repo','project='+PROJECT+'&project='+PROJECT,'project='+PROJECT+'&project=other/repo','&'.join('x=1' for _ in range(65))):
     self.assertEqual(read_route(path,query,'GET')[0],'403 Forbidden')
    self.assertEqual(read_route(path,'foo=bar','POST')[0],'403 Forbidden')
+
+ def test_art_and_conditional_refresh(self):
+  art=b'approved fixture image';self.assertEqual(read_route('/overtime-art/base.png','','GET',art=art),('200 OK','image/png',art))
+  self.assertEqual(read_route('/overtime-art/base.png','project=other/repo','GET',art=art)[0],'403 Forbidden')
+  self.assertEqual(read_route('/overtime-art/base.png','','POST',art=art)[0],'403 Forbidden')
+  self.assertEqual(read_route('/overtime-art/base.png','','GET')[0],'404 Not Found')
+  calls=[];sha='b'*40
+  def f(url):
+   calls.append(url);return json.dumps({'commit':{'sha':sha}})
+  status,_,body=read_route('/api/overtime/refresh','since='+sha,'GET',lambda:f)
+  self.assertEqual(status,'200 OK');self.assertTrue(json.loads(body)['unchanged']);self.assertEqual(len(calls),1)
+  self.assertEqual(read_route('/api/overtime/refresh','since=invalid','GET',lambda:f)[0],'403 Forbidden')
+  self.assertEqual(read_route('/api/overtime/refresh','','GET')[0],'503 Service Unavailable')
+  self.assertTrue(json.loads(read_route('/api/overtime','','GET')[2])['historical'])
+ def test_private_reader_fixed_scope(self):
+  from hosted_entry import ReadOnlyGitHub
+  from unittest.mock import Mock
+  g=ReadOnlyGitHub('test-token');g.opener=Mock()
+  for u in ('https://evil.example/','https://raw.githubusercontent.com/'+PROJECT+'/'+'a'*40+'/studio/roles/not-registered.md','https://api.github.com/repos/'+PROJECT+'/issues'):
+   with self.assertRaises(ValueError):g.overtime_read(u)
+  g.opener.open.assert_not_called()
