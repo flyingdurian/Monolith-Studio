@@ -103,7 +103,13 @@ def main():
     # Intercept the destination only. The actual private WSGI write is not mocked.
     page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
     origin=page.url
-    page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
+    # The permitted-popup path must really create a distinct browser page.
+    assert page.evaluate("typeof window.open === 'function' && typeof openDrawer === 'function' && window.open !== openDrawer")
+    with page.context.expect_page() as opened:
+     page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
+    popup=opened.value
+    popup.wait_for_url('https://chatgpt.com/plugins**')
+    popup.get_by_text('Plugin destination fixture').wait_for()
     fallback=page.get_by_role('link',name='Open Monolith plugin in ChatGPT')
     fallback.wait_for(state='visible')
     assert fallback.get_attribute('href').startswith('https://chatgpt.com/plugins')
@@ -111,13 +117,8 @@ def main():
     assert 'noopener' in fallback.get_attribute('rel')
     assert page.url==origin
     assert page.locator('#scene .actor').is_visible()
-    # A blocked/missing popup is a supported outcome, not evidence of navigation.
-    popups=[p for p in page.context.pages if p!=page]
-    for popup in popups:
-     popup.wait_for_url('https://chatgpt.com/plugins**')
-     popup.get_by_text('Plugin destination fixture').wait_for()
-     popup.close()
-    print('Separate-tab navigation fixture:', 'observed' if popups else 'not observed; explicit recovery link verified',flush=True)
+    popup.close()
+    print('Separate-tab navigation fixture: observed',flush=True)
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
