@@ -75,7 +75,9 @@ def queue_projection(p,reports):
                 start=datetime.fromisoformat(q['at'].replace('Z','+00:00'))
                 matches=[r for r in reports if r['work_order']==ticket and r['role']==q['role'] and datetime.fromisoformat(r['updated'].replace('Z','+00:00'))>=start]
             except (ValueError,TypeError,KeyError):pass
-        out.append({**q,'return_report':matches[0] if len(matches)==1 else None,'return_conflict':len(matches)>1})
+        returned=matches[0] if len(matches)==1 else None
+        lifecycle=('legacy' if not ticket else 'conflict' if len(matches)>1 else 'reviewed' if returned and returned['reviewed'] else 'returned' if returned else 'pending')
+        out.append({**q,'return_report':returned,'return_conflict':len(matches)>1,'lifecycle':lifecycle})
     return out
 
 def suggestions(members,actions,reports):
