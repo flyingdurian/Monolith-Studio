@@ -92,7 +92,7 @@ def main():
     page.wait_for_selector('text=Saved in outbox')
     page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
     page.get_by_role('button',name='Notifications').click()
-    assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
+    assert 'Awaiting normal-chat confirmation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Lead Developer').click()
@@ -101,12 +101,17 @@ def main():
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     # Intercept the destination only. The actual private WSGI write is not mocked.
-    page.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
-    page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
-    page.wait_for_url('https://chatgpt.com/plugins**')
-    assert page.get_by_text('Plugin destination fixture').count()==1
-    page.goto('http://127.0.0.1:'+str(server.server_port)+'/')
-    page.wait_for_selector('#scene .actor')
+    page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
+    origin=page.url
+    with page.context.expect_page() as opened:
+     page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
+    popup=opened.value
+    popup.wait_for_url('https://chatgpt.com/plugins**')
+    popup.get_by_text('Plugin destination fixture').wait_for()
+    assert page.url==origin
+    assert page.locator('#scene .actor').is_visible()
+    popup.close()
+    page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('button',name='Open selected assignment in ChatGPT').count()==1
@@ -114,6 +119,7 @@ def main():
     assert model['handoff']['role']=='pixel-art'
     assert model['handoff']['work_order']==next(q['work_order'] for q in model['outbox'] if q['role']=='pixel-art')
     assert all(q['state']=='queued-not-activated' for q in model['outbox'])
+    assert all(q['lifecycle']=='pending' for q in model['outbox'])
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()
