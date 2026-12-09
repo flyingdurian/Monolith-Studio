@@ -41,8 +41,10 @@ with tempfile.TemporaryDirectory() as root:
             page.locator('#motion').click();expect(page.locator('#motion')).to_be_disabled()
             page.emulate_media(reduced_motion='no-preference');expect(page.locator('#motion')).to_be_enabled()
             expect(page.locator('#motion')).to_have_attribute('aria-pressed','false')
+            # Observe the real DOM change without unsafe-eval or weakening CSP.
+            page.evaluate("""() => {const art=document.getElementById('art'),open=art.src;const observer=new MutationObserver(()=>{if(art.src!==open){art.dataset.ciBlinkObserved='yes';observer.disconnect()}});observer.observe(art,{attributes:true,attributeFilter:['src']})}""")
             page.locator('#motion').click()
-            page.wait_for_function("document.getElementById('art').src!==images['art-open.png']",timeout=5500,polling=20)
+            expect(page.locator('#art')).to_have_attribute('data-ci-blink-observed','yes',timeout=5500)
             page.locator('#motion').click()
             page.locator('#deliveryCue').click();expect(page.locator('#message')).to_contain_text('Enable Sound')
             page.locator('#sound').click();expect(page.locator('#sound')).to_have_attribute('aria-pressed','true',timeout=10000)
