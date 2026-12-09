@@ -120,4 +120,37 @@ class Home(unittest.TestCase):
    self.assertEqual(result[1]['lifecycle'],'legacy')
    self.assertEqual(q['state'],'queued-not-activated')
    self.assertNotIn('lifecycle',q)
+ def test_reviewed_suggestion_not_reissued(self):
+  from studio_home import instruction_key,instruction_eligibility
+  import hashlib
+  prompt=summarize(self.e.view(PROJECT),self.review,True)['drafts']['lead']
+  old_key=hashlib.sha256((PROJECT+'\\0'+'lead'+'\\0'+prompt).encode()).hexdigest()
+  self.assertEqual(instruction_key(PROJECT,'lead',prompt),old_key)
+  action={'op':'studio_queue','items':[{'role':'lead','prompt':prompt}]}
+  self.e.action(PROJECT,action);q=self.e.get(PROJECT)['studio_outbox'][0]
+  self.assertEqual(q['id'],old_key)
+  report=dict(version='1',project=PROJECT,role='lead',work_order=q['work_order'],state='review',summary='Returned fixture',next_action='Original instruction already handled',blockers=[],deliveries=[],assignments=[])
+  fence=chr(96)*3
+  row=dict(key='comment:33',kind='comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-33',updated=NOW(),body=fence+'monolith-studio-report\n'+json.dumps(report)+'\n'+fence)
+  with self.e.db:self.e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,row['key'],json.dumps(row)))
+  receipt=summarize(self.e.view(PROJECT),self.review,True)['return_reports'][0]['receipt']
+  self.e.action(PROJECT,{'op':'studio_review_report','receipt':receipt})
+  m=summarize(self.e.view(PROJECT),self.review,True)
+  self.assertEqual(m['drafts']['lead'],prompt)
+  self.assertEqual(m['draft_eligibility']['lead'],'reviewed')
+  self.assertEqual(instruction_eligibility(m['outbox'],'lead',' '+prompt+' '),'reviewed')
+  before=self.e.get(PROJECT);other=self.e.get('other/repo')
+  with self.assertRaises(ValueError):self.e.action(PROJECT,action)
+  with self.assertRaises(ValueError):self.e.action(PROJECT,{'op':'studio_queue','items':[{'role':'qa-trial','prompt':'New fixture'},*action['items']]})
+  with self.assertRaises(ValueError):self.e.action(PROJECT,{'op':'studio_handoff_select','role':'lead','work_order':q['work_order']})
+  self.assertEqual(self.e.get(PROJECT),before)
+  self.assertEqual(self.e.get('other/repo'),other)
+  distinct={'op':'studio_queue','items':[{'role':'lead','prompt':'Inspect distinct synthetic handoff evidence only'}]}
+  self.e.action(PROJECT,distinct);self.e.action(PROJECT,distinct)
+  m=summarize(self.e.view(PROJECT),self.review,True);self.assertEqual(len(m['outbox']),2)
+  pending=m['outbox'][1];self.assertEqual(pending['lifecycle'],'pending');self.assertNotEqual(pending['work_order'],q['work_order'])
+  self.e.action(PROJECT,{'op':'studio_handoff_select','role':'lead','work_order':pending['work_order']})
+  m=summarize(self.e.view(PROJECT),self.review,True);self.assertEqual(m['handoff']['work_order'],pending['work_order'])
+  self.assertEqual(m['outbox'][0]['lifecycle'],'reviewed');self.assertEqual(self.e.get(PROJECT)['studio_outbox'][0],q)
+  self.assertEqual(self.e.get(PROJECT)['tasks'],[])
 if __name__=='__main__':unittest.main()

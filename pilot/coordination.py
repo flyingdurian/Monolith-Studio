@@ -170,14 +170,20 @@ class CoordinationStudio(Studio):
                 self.save(raw);self.event(repo,'studio handoff selected',ticket+' selected for normal chat; no activation')
             return
         if a.get('op')=='studio_queue':
-            from studio_home import PROJECT,ROLE_NAMES
+            from studio_home import PROJECT,ROLE_NAMES,queue_projection,report_projection,instruction_eligibility,instruction_key
             items=a.get('items')
             if repo!=PROJECT or not isinstance(items,list) or not 1<=len(items)<=4 or any(not isinstance(v,dict) or set(v)!={'role','prompt'} or v['role'] not in ROLE_NAMES or not isinstance(v['prompt'],str) or not 1<=len(v['prompt'].strip())<=4000 for v in items) or len({v['role'] for v in items})!=len(items):raise ValueError('Invalid scoped instruction batch')
             with self.lock,self.db:
+                # Check the complete batch before any mutation. Pending repeats are
+                # idempotent; returned, reviewed, conflicting and unlinked work is not reissued.
+                view=self.view(repo);projected=queue_projection(view,report_projection(view))
+                states=[instruction_eligibility(projected,v['role'],v['prompt']) for v in items]
+                if any(state not in ('new','pending') for state in states):raise ValueError('Instruction already returned, conflicted or unlinked; prepare a distinct assignment')
+                if all(state=='pending' for state in states):return
                 p=self.get(repo);queue=p.setdefault('studio_outbox',[])
-                for v in items:
-                    prompt=v['prompt'].strip();key=hashlib.sha256((repo+'\\0'+v['role']+'\\0'+prompt).encode()).hexdigest()
-                    if not any(q['id']==key for q in queue):
+                for v,state in zip(items,states):
+                    if state=='new':
+                        prompt=v['prompt'].strip();key=instruction_key(repo,v['role'],prompt)
                         import secrets
                         ticket='STUDIO-'+secrets.token_hex(12)
                         queue.append(dict(id=key,role=v['role'],prompt=prompt,at=NOW(),state='queued-not-activated',work_order=ticket))

@@ -8,7 +8,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 from hosted_runtime import HostedApplication
 from launch import create_app
-from studio_home import PROJECT,wrap
+from studio_home import PROJECT,wrap,summarize
 from test_hosted_runtime import TransactionFixture,SECRET,ORIGIN
 from engine import NOW
 def png(size,rgba):
@@ -23,7 +23,10 @@ def main():
   def seed(e):
    e.seed(dict(repo=PROJECT,name='Studio',roles={'lead':'Lead','pixel-art':'Art','director':'Director'},tasks=[],records=[],captured=NOW(),source='synthetic browser fixture',build='Unknown',rules='test'))
    row=dict(kind='comment',key='comment:1',title='Fixture comment',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-1',state='recorded',updated=NOW(),body='## Review fixture\n\n**Approved test text** and `code`.\n\n- Item one\n- Item two\n\n| Name | Result |\n| --- | --- |\n| Test | Pass |\n\n![Fixture](https://raw.githubusercontent.com/'+PROJECT+'/main/fixture.png)\n\n![Unsafe](https://example.invalid/a.png)\n\n<script>window.bad=1</script>')
-   report=dict(version='1',project=PROJECT,role='lead',work_order='FIXTURE-01',state='review',summary='Structured report fixture',next_action='Review verified evidence',blockers=[],deliveries=['Test fixture'],assignments=[])
+   original=summarize(e.view(PROJECT),review,False)['drafts']['lead']
+   e.action(PROJECT,{'op':'studio_queue','items':[{'role':'lead','prompt':original}]})
+   original_ticket=e.get(PROJECT)['studio_outbox'][0]['work_order']
+   report=dict(version='1',project=PROJECT,role='lead',work_order=original_ticket,state='review',summary='Structured report fixture',next_action='Review verified evidence',blockers=[],deliveries=['Test fixture'],assignments=[])
    structured=dict(row,key='comment:2',url='https://github.com/'+PROJECT+'/issues/4#issuecomment-2',body='## Structured report\n\n'+chr(96)*3+'monolith-studio-report\n'+json.dumps(report)+'\n'+chr(96)*3)
    with e.db:
     for v in (row,structured):e.db.execute('INSERT INTO records VALUES(?,?,?)',(PROJECT,v['key'],json.dumps(v)))
@@ -59,6 +62,21 @@ def main():
     page.get_by_role('button',name='Return to studio',exact=True).click()
     assert page.locator('#next').inner_text()=='Open inbox'
     assert 'All report reviews up to date' in page.locator('#attentionText').inner_text()
+    page.locator('#team button').filter(has_text='Lead Developer').click()
+    assert 'Previous instruction already reviewed' in page.locator('#drawerBody').inner_text()
+    assert page.get_by_role('button',name='Queue instruction and open ChatGPT',exact=True).count()==0
+    assert len(page.context.pages)==1
+    page.get_by_role('button',name='View previous report').click()
+    assert 'Original next action (at publication)' in page.locator('#drawerBody').inner_text()
+    page.locator('#close').click()
+    original=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    assert original['draft_eligibility']['lead']=='reviewed'
+    # Exercise the stale client replay directly through the protected fixture API.
+    code=page.evaluate("""async m=>{const r=await fetch('/api/action?project=flyingdurian%2FMonolith-Studio',{method:'POST',headers:{'Content-Type':'application/json','X-Monolith-Token':m.token},body:JSON.stringify({repo:m.project,op:'studio_queue',items:[{role:'lead',prompt:m.drafts.lead}]})});return r.status}""",original)
+    assert code==400,code
+    repeated=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    assert repeated['outbox']==original['outbox']
+    print('Reviewed instruction cannot be requeued or opened: verified',flush=True)
     page.route('https://raw.githubusercontent.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=png((40,40),(80,60,45,255))))
     assert not page.locator('#activity .history-toggle').evaluate('(e)=>e.open')
     page.locator('#activity .history-toggle summary').click()
@@ -85,11 +103,31 @@ def main():
     page.get_by_role('button',name='Creative Director · You').click()
     assert page.get_by_role('button',name='Open Director inbox').count()==1
     page.locator('#close').click()
-    page.get_by_role('button',name='Notifications').click()
-    page.get_by_role('button',name='Prepare Lead coordination').click()
-    assert page.locator('textarea[aria-label="Instruction for Lead Developer"]').input_value().startswith('Review canonical issue #4')
-    page.get_by_role('button',name='Queue selected instructions').click()
-    page.wait_for_selector('text=Saved in outbox')
+    # A genuinely distinct single-recipient instruction must select its own ticket
+    # and launch the intercepted destination while retaining the studio tab.
+    page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
+    origin=page.url
+    page.locator('#team button').filter(has_text='Lead Developer').click()
+    page.get_by_role('button',name='Prepare a distinct instruction').click()
+    lead_input=page.locator('textarea[aria-label="Instruction for Lead Developer"]')
+    assert lead_input.input_value()==''
+    lead_input.fill(original['drafts']['lead'])
+    page.get_by_role('button',name='Queue single instruction and open ChatGPT').click()
+    assert 'Instruction is no longer new' in page.locator('#drawerBody').inner_text()
+    assert len(page.context.pages)==1
+    lead_input.fill('Verify distinct synthetic Lead handoff evidence only')
+    with page.context.expect_page() as lead_opened:
+     page.get_by_role('button',name='Queue single instruction and open ChatGPT').click()
+    lead_popup=lead_opened.value
+    lead_popup.wait_for_url('https://chatgpt.com/plugins**')
+    lead_popup.get_by_text('Plugin destination fixture').wait_for()
+    assert page.url==origin
+    lead_model=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    pending_lead=[q for q in lead_model['outbox'] if q['role']=='lead' and q['lifecycle']=='pending']
+    assert len(pending_lead)==1 and lead_model['handoff']['work_order']==pending_lead[0]['work_order']
+    assert lead_model['outbox'][0]==original['outbox'][0]
+    lead_popup.close()
+    print('Distinct single-recipient handoff fixture: observed',flush=True)
     page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
     page.get_by_role('button',name='Notifications').click()
     assert 'Awaiting normal-chat confirmation' in page.locator('#drawerBody').inner_text()
@@ -100,9 +138,7 @@ def main():
     assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
-    # Intercept the destination only. The actual private WSGI write is not mocked.
-    page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
-    origin=page.url
+    # Intercept only the destination; the private WSGI write is not mocked.
     # The permitted-popup path must really create a distinct browser page.
     assert page.evaluate("typeof window.open === 'function' && typeof openDrawer === 'function' && window.open !== openDrawer")
     with page.context.expect_page() as opened:
@@ -127,7 +163,8 @@ def main():
     assert model['handoff']['role']=='pixel-art'
     assert model['handoff']['work_order']==next(q['work_order'] for q in model['outbox'] if q['role']=='pixel-art')
     assert all(q['state']=='queued-not-activated' for q in model['outbox'])
-    assert all(q['lifecycle']=='pending' for q in model['outbox'])
+    assert sorted(q['lifecycle'] for q in model['outbox'])==['pending','pending','reviewed']
+    assert model['outbox'][0]==original['outbox'][0]
     # Force the browser's popup-blocked branch. Re-select the same ticket only.
     page.evaluate("() => { window.open = () => null; }")
     page.get_by_role('button',name='Open selected assignment in ChatGPT').click()

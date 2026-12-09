@@ -80,6 +80,19 @@ def queue_projection(p,reports):
         out.append({**q,'return_report':returned,'return_conflict':len(matches)>1,'lifecycle':lifecycle})
     return out
 
+def instruction_key(repo,role,prompt):
+    """Preserve the existing content-addressed outbox identity."""
+    return hashlib.sha256((repo+'\\0'+role+'\\0'+prompt.strip()).encode()).hexdigest()
+
+def instruction_eligibility(queue,role,prompt):
+    """Classify an exact instruction without mutating or reissuing a ticket."""
+    if not isinstance(prompt,str) or not prompt.strip():return 'empty'
+    key=instruction_key(PROJECT,role,prompt)
+    matches=[q for q in queue if q.get('id')==key or (q.get('role')==role and isinstance(q.get('prompt'),str) and q['prompt'].strip()==prompt.strip())]
+    if not matches:return 'new'
+    if len(matches)!=1 or matches[0].get('role')!=role:return 'conflict'
+    return matches[0]['lifecycle']
+
 def suggestions(members,actions,reports):
     """Deterministic context-grounded drafts; never authorize or execute work."""
     plan=reports.get('lead')
@@ -92,7 +105,7 @@ def suggestions(members,actions,reports):
         elif role=='lead':
             points='; '.join(a['task']+' ('+a['kind']+') '+a['title'][:220] for a in actions[:5]) or 'No reconciled current action in the cached records.'
             prompt='Review canonical issue #4 and current draft PR #7 for Monolith Studio. Reconcile these recorded items: '+points+'. Check actual deliveries, Director feedback and blockers. Return the next bounded assignments with individual role-specific instructions; do not repeat completed work. Report any decision or activation blocker.'
-        elif r and not r['stale']:
+        elif r and not r['stale'] and not r['reviewed']:
             prompt='Review your latest Monolith Studio checkpoint '+r['work_order']+' ('+r['url']+'). '+r['next_action']+' Confirm whether the action is still authorized and necessary; do not repeat completed work or expand scope. If blocked, report the precise dependency.'
         elif task and not task.get('stale'):
             prompt='Reconcile '+task['id']+' — '+task['title'][:250]+' against canonical issue #4. Verify actual status and delivery evidence. Only continue already-authorized work; otherwise report what the Lead must decide.'
@@ -155,11 +168,12 @@ def summarize(p,review,fetch_enabled):
     art=stage['bays']['lower-2']
     drafts,recipients=suggestions(members,actions,reports)
     queue=queue_projection(p,all_reports)
+    draft_eligibility={role:instruction_eligibility(queue,role,prompt) for role,prompt in drafts.items()}
     pending=[q for q in queue if q.get('work_order') and not q['return_report'] and not q['return_conflict']]
     conflicts=[q for q in queue if q['return_conflict']]
     legacy=[q for q in queue if not q.get('work_order')]
     latest_reviewed=next((r for r in all_reports if r['reviewed']),None)
-    return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,drafts=drafts,suggested_recipients=recipients,
+    return dict(project=PROJECT,name='Monolith Studio',members=members,capacity=10,vacant=6,geometry=geometry,drafts=drafts,draft_eligibility=draft_eligibility,suggested_recipients=recipients,
         size=review.public['size'],art=dict(bay='lower-2',insert=art['insert'],states={k:v['asset'] for k,v in art['states'].items() if v['asset'] in ART_KEYS}),
         actions=actions,tasks=tasks,records=records,reports=list(reports.values()),return_reports=all_reports[:100],outbox=queue,handoff=current_handoff(p,queue),queue_summary=dict(pending=len(pending),conflicts=len(conflicts),legacy=len(legacy),returned=sum(bool(q['return_report']) for q in queue)),latest_reviewed=latest_reviewed,sync=p.get('sync'),sync_attempt=p.get('sync_attempt'),sync_error=bool(p.get('sync_error')),sync_enabled=fetch_enabled)
 
