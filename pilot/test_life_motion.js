@@ -1,0 +1,32 @@
+'use strict';
+const api=require('./life_motion.js'),assert=require('node:assert/strict');
+function testLifeMotion(api,assert){
+ const keys=['neutral','idle-a','idle-b','type-a','type-b','happy-a','happy-b','walk-a','walk-b'];
+ const clip=(a,b,loop=true)=>({loop,frames:[{asset:a,ms:100},{asset:b,ms:200}]});
+ const raw={neutral:{loop:true,frames:[{asset:'neutral',ms:1000}]},idle:clip('idle-a','idle-b'),typing:clip('type-a','type-b'),celebrate:clip('happy-a','happy-b',false),walk:clip('walk-a','walk-b')};
+ const v=api.validate(raw,keys),now=1000000,report={source:'recorded-report',identityVerified:true,at:now-1000,state:'working'};
+ const opt={enabled:true,now};
+ assert.equal(api.choose(v,opt),'idle');
+ assert.equal(api.choose(v,{...opt,report}),'typing');
+ assert.equal(api.choose(v,{...opt,report:{...report,identityVerified:false}}),'idle');
+ assert.equal(api.choose(v,{...opt,report:{...report,source:'queued'}}),'idle');
+ assert.equal(api.choose(v,{...opt,report:{...report,at:now-300001}}),'idle');
+ assert.equal(api.choose(v,{...opt,report:{...report,at:now+1}}),'idle');
+ assert.equal(api.choose(v,{...opt,report:{...report,state:'delivered'}}),'idle');
+ assert.equal(api.choose(v,{...opt,report:{...report,state:'delivered'},newDelivery:true}),'celebrate');
+ assert.equal(api.choose(v,{...opt,ambient:'walk'}),'idle');
+ assert.equal(api.choose(v,{...opt,report,hidden:true}),'neutral');
+ assert.equal(api.choose(v,{...opt,report,reduced:true}),'neutral');
+ assert.equal(api.choose(v,{...opt,report,enabled:false}),'neutral');
+ assert.equal(api.frameAt(v.idle,99),'idle-a');assert.equal(api.frameAt(v.idle,100),'idle-b');assert.equal(api.frameAt(v.idle,300),'idle-a');
+ assert.equal(api.frameAt(v.celebrate,10000),'happy-b');
+ const a=api.sample(v,null,opt),b=api.sample(v,a,{...opt,now:now+150}),c=api.sample(v,b,{...opt,now:now+160,report});
+ assert.equal(a.asset,'idle-a');assert.equal(b.asset,'idle-b');assert.equal(c.asset,'type-a');assert.equal(c.start,now+160);
+ assert.throws(()=>api.validate({...raw,idle:clip('idle-a','idle-a')},keys));
+ assert.throws(()=>api.validate({...raw,idle:clip('idle-a','missing')},keys));
+ assert.throws(()=>api.validate({...raw,neutral:clip('idle-a','idle-b')},keys));
+ assert.throws(()=>api.validate({...raw,teleport:clip('idle-a','idle-b')},keys));
+ assert.throws(()=>api.validate({...raw,idle:{loop:true,frames:[{asset:'idle-a',ms:0}]}},keys));
+ assert.throws(()=>api.validate(raw,[...keys,'https://external.test']));
+}
+testLifeMotion(api,assert);console.log('LIFE multi-clip scheduler: 26 assertions passed');

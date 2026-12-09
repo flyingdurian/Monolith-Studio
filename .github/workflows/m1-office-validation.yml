@@ -49,6 +49,7 @@ jobs:
           node --check /tmp/overtime-ui.js
           node --check life_review.js
           node --check life_owner_import.js
+          node test_life_motion.js
           node test_motion.js
           node test_overview.js
       - name: Browser dependencies (CI only)
