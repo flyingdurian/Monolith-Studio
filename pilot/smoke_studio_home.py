@@ -103,14 +103,21 @@ def main():
     # Intercept the destination only. The actual private WSGI write is not mocked.
     page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
     origin=page.url
-    with page.context.expect_page() as opened:
-     page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
-    popup=opened.value
-    popup.wait_for_url('https://chatgpt.com/plugins**')
-    popup.get_by_text('Plugin destination fixture').wait_for()
+    page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
+    fallback=page.get_by_role('link',name='Open Monolith plugin in ChatGPT')
+    fallback.wait_for(state='visible')
+    assert fallback.get_attribute('href').startswith('https://chatgpt.com/plugins')
+    assert fallback.get_attribute('target')=='_blank'
+    assert 'noopener' in fallback.get_attribute('rel')
     assert page.url==origin
     assert page.locator('#scene .actor').is_visible()
-    popup.close()
+    # A blocked/missing popup is a supported outcome, not evidence of navigation.
+    popups=[p for p in page.context.pages if p!=page]
+    for popup in popups:
+     popup.wait_for_url('https://chatgpt.com/plugins**')
+     popup.get_by_text('Plugin destination fixture').wait_for()
+     popup.close()
+    print('Separate-tab navigation fixture:', 'observed' if popups else 'not observed; explicit recovery link verified',flush=True)
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
@@ -120,6 +127,15 @@ def main():
     assert model['handoff']['work_order']==next(q['work_order'] for q in model['outbox'] if q['role']=='pixel-art')
     assert all(q['state']=='queued-not-activated' for q in model['outbox'])
     assert all(q['lifecycle']=='pending' for q in model['outbox'])
+    # Force the browser's popup-blocked branch. Re-select the same ticket only.
+    page.evaluate("() => { window.open = () => null; }")
+    page.get_by_role('button',name='Open selected assignment in ChatGPT').click()
+    page.get_by_text('· open ChatGPT using this link.',exact=False).wait_for()
+    assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').get_attribute('target')=='_blank'
+    after=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
+    assert after['outbox']==model['outbox']
+    assert after['handoff']['work_order']==model['handoff']['work_order']
+    assert page.url==origin
     assert not errors,errors
     browser.close()
   finally:server.shutdown();server.server_close()
