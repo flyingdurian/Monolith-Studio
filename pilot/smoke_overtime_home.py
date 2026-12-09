@@ -1,0 +1,37 @@
+"""Browser fixture only; no live chat or network dispatch."""
+import json,threading
+from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+from overtime_home import seed
+class Handler(BaseHTTPRequestHandler):
+ def do_GET(self):
+  if self.path=='/overtime':status,mime,data=200,'text/html',Path('overtime_home.html').read_bytes()
+  elif self.path=='/api/overtime':status,mime,data=200,'application/json',json.dumps(seed()).encode()
+  else:status,mime,data=503,'application/json',b'{}'
+  self.send_response(status);self.send_header('Content-Type',mime);self.end_headers();self.wfile.write(data)
+ def log_message(self,*a):pass
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
+try:
+ with sync_playwright() as p:
+  browser=p.chromium.launch();ctx=browser.new_context(permissions=['clipboard-read','clipboard-write'])
+  ctx.route('https://chatgpt.com/**',lambda r:r.fulfill(status=200,body='Synthetic private conversation only'))
+  page=ctx.new_page();page.goto('http://127.0.0.1:'+str(server.server_port)+'/overtime')
+  expect(page.locator('.station')).to_have_count(9)
+  page.locator('#lead').click();send=page.get_by_role('button',name='Copy prompt & open private chat')
+  expect(send).to_be_disabled()
+  page.locator('input[type=password]').fill('https://chatgpt.com/share/11111111-1111-1111-1111-111111111111')
+  page.locator('input[type=checkbox]').check();page.get_by_role('button',name='Save destination').click()
+  expect(send).to_be_disabled()
+  dest='https://chatgpt.com/c/11111111-1111-1111-1111-111111111111'
+  page.locator('input[type=password]').fill(dest);page.get_by_role('button',name='Save destination').click();expect(send).to_be_enabled()
+  # Stub browser clipboard and open only; verify exactly the correct destination and prompt.
+  page.evaluate("""() => {window.trial=[];Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.trial.push(t)},configurable:true});window.open=(...a)=>window.trial.push(a)}""")
+  send.click();expect(page.get_by_text('Prompt copied.',exact=False)).to_be_visible()
+  trial=page.evaluate('window.trial');assert len(trial)==2 and trial[1][0]==dest and 'Overtime Restaurant' in trial[0] and 'Lead Developer' in trial[0] and 'read-only' in trial[0]
+  page.locator('#close').click();page.locator('.station').nth(1).click();page.locator('input[type=password]').fill(dest);page.locator('input[type=checkbox]').check();page.get_by_role('button',name='Save destination').click();expect(send).to_be_disabled()
+  page.locator('#close').click();page.locator('#refresh').click();expect(page.locator('#notice')).to_contain_text('showing last verified snapshot');expect(page.locator('.station')).to_have_count(9)
+  page.locator('#sound').click();expect(page.locator('#sound')).to_have_attribute('aria-pressed','true');page.locator('#sound').click()
+  browser.close()
+finally:server.shutdown();server.server_close()
+print('Overtime nine-role browser fixture: local bindings, rejection, combined handoff intent, refresh fallback, sound toggle passed')

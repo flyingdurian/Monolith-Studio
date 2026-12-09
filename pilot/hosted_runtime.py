@@ -97,6 +97,13 @@ class HostedApplication:
         if not self.authorized(env):return error('401 Unauthorized','Owner authentication required',[('WWW-Authenticate','Basic realm="Monolith Studio private test", charset="UTF-8"')])
         method=env.get('REQUEST_METHOD');path=env.get('PATH_INFO','')
         if method not in ('GET','POST'):return error('405 Method Not Allowed','Method not allowed')
+        # Isolated Overtime read-only workspace; same owner boundary, no live snapshot.
+        from overtime_home import read_route
+        result=read_route(path,env.get('QUERY_STRING',''),method)
+        if result is not None:
+            status,mime,raw=result
+            start(status,[('Content-Type',mime),('Content-Length',str(len(raw))),*security])
+            return [raw]
         scopes=parse_qs(env.get('QUERY_STRING',''),keep_blank_values=True).get('project',[])
         if len(scopes)>1 or (scopes and scopes[0] not in self.allowed):return error('403 Forbidden','Project not allowed')
         if method=='POST':
