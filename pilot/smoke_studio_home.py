@@ -105,7 +105,7 @@ def main():
     page.locator('#close').click()
     # A genuinely distinct single-recipient instruction must select its own ticket
     # and launch the intercepted destination while retaining the studio tab.
-    page.context.route('https://chatgpt.com/plugins**',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Plugin destination fixture</p>'))
+    page.context.route('https://chatgpt.com/',lambda route:route.fulfill(status=200,content_type='text/html',body='<p>Normal chat destination fixture</p>'))
     origin=page.url
     page.locator('#team button').filter(has_text='Lead Developer').click()
     page.get_by_role('button',name='Prepare a distinct instruction').click()
@@ -119,16 +119,27 @@ def main():
     with page.context.expect_page() as lead_opened:
      page.get_by_role('button',name='Queue single instruction and open ChatGPT').click()
     lead_popup=lead_opened.value
-    lead_popup.wait_for_url('https://chatgpt.com/plugins**')
-    lead_popup.get_by_text('Plugin destination fixture').wait_for()
+    lead_popup.wait_for_url('https://chatgpt.com/')
+    lead_popup.get_by_text('Normal chat destination fixture').wait_for()
     assert page.url==origin
     lead_model=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
     pending_lead=[q for q in lead_model['outbox'] if q['role']=='lead' and q['lifecycle']=='pending']
     assert len(pending_lead)==1 and lead_model['handoff']['work_order']==pending_lead[0]['work_order']
     assert lead_model['outbox'][0]==original['outbox'][0]
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
+    assert page.locator('#drawerBody textarea[aria-label="Instruction for Lead Developer"]').count()==0
+    assert pending_lead[0]['work_order'] in page.locator('#drawerBody').inner_text()
+    assert 'Execution not confirmed' in page.locator('#drawerBody').inner_text()
+    page.get_by_text('Show prepared continuation',exact=True).click()
+    assert pending_lead[0]['work_order'] in page.get_by_role('textbox',name='Exact assignment continuation').input_value()
     lead_popup.close()
     print('Distinct single-recipient handoff fixture: observed',flush=True)
     page.locator('#close').click();page.reload();page.wait_for_selector('#scene .actor')
+    assert page.locator('#next').inner_text()=='Continue assignment'
+    page.locator('#next').click()
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
+    assert pending_lead[0]['work_order'] in page.locator('#drawerBody').inner_text()
+    page.get_by_role('button',name='Return to studio',exact=True).click()
     page.get_by_role('button',name='Notifications').click()
     assert 'Awaiting normal-chat confirmation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').count()==1
@@ -136,7 +147,10 @@ def main():
     page.locator('#team button').filter(has_text='Lead Developer').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
     assert page.get_by_role('button',name='Queue instruction and open ChatGPT').count()==0
-    page.locator('#close').click()
+    page.get_by_role('button',name='Continue saved assignment').click()
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
+    assert pending_lead[0]['work_order'] in page.locator('#drawerBody').inner_text()
+    page.get_by_role('button',name='Return to studio',exact=True).click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     # Intercept only the destination; the private WSGI write is not mocked.
     # The permitted-popup path must really create a distinct browser page.
@@ -144,11 +158,13 @@ def main():
     with page.context.expect_page() as opened:
      page.get_by_role('button',name='Queue instruction and open ChatGPT').click()
     popup=opened.value
-    popup.wait_for_url('https://chatgpt.com/plugins**')
-    popup.get_by_text('Plugin destination fixture').wait_for()
-    fallback=page.get_by_role('link',name='Open Monolith plugin in ChatGPT')
+    popup.wait_for_url('https://chatgpt.com/')
+    popup.get_by_text('Normal chat destination fixture').wait_for()
+    fallback=page.get_by_role('link',name='Open normal ChatGPT chat')
     fallback.wait_for(state='visible')
-    assert fallback.get_attribute('href').startswith('https://chatgpt.com/plugins')
+    assert fallback.get_attribute('href')=='https://chatgpt.com/'
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
+    assert 'Execution not confirmed' in page.locator('#drawerBody').inner_text()
     assert fallback.get_attribute('target')=='_blank'
     assert 'noopener' in fallback.get_attribute('rel')
     assert page.url==origin
@@ -158,7 +174,9 @@ def main():
     page.locator('#close').click()
     page.locator('#team button').filter(has_text='Pixel Art Director').click()
     assert 'Awaiting activation' in page.locator('#drawerBody').inner_text()
-    assert page.get_by_role('button',name='Open selected assignment in ChatGPT').count()==1
+    assert page.get_by_role('button',name='Continue saved assignment').count()==1
+    page.get_by_role('button',name='Continue saved assignment').click()
+    assert page.locator('#drawerTitle').inner_text()=='Assignment receipt'
     model=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
     assert model['handoff']['role']=='pixel-art'
     assert model['handoff']['work_order']==next(q['work_order'] for q in model['outbox'] if q['role']=='pixel-art')
@@ -167,9 +185,23 @@ def main():
     assert model['outbox'][0]==original['outbox'][0]
     # Force the browser's popup-blocked branch. Re-select the same ticket only.
     page.evaluate("() => { window.open = () => null; }")
-    page.get_by_role('button',name='Open selected assignment in ChatGPT').click()
-    page.get_by_text('· open ChatGPT using this link.',exact=False).wait_for()
-    assert page.get_by_role('link',name='Open Monolith plugin in ChatGPT').get_attribute('target')=='_blank'
+    page.get_by_role('button',name='Reopen ChatGPT for this ticket').click()
+    page.get_by_text('New tab unavailable.',exact=False).wait_for()
+    assert page.get_by_role('link',name='Open normal ChatGPT chat').get_attribute('target')=='_blank'
+    # Simulate an expired selection response without changing fixture storage.
+    page.route('**/api/home?*',lambda route:route.fulfill(response=route.fetch(),json={**model,'handoff':None}))
+    page.get_by_role('button',name='Return to studio',exact=True).click()
+    page.reload();page.wait_for_selector('#scene .actor')
+    page.locator('#team button').filter(has_text='Pixel Art Director').click()
+    page.get_by_role('button',name='Continue saved assignment').click()
+    assert 'Selection not current' in page.locator('#drawerBody').inner_text()
+    assert page.get_by_role('link',name='Open normal ChatGPT chat').count()==0
+    assert page.get_by_role('button',name='Reselect ticket and open ChatGPT').count()==1
+    page.unroute('**/api/home?*')
+    page.evaluate("() => { window.open = () => null; }")
+    page.get_by_role('button',name='Reselect ticket and open ChatGPT').click()
+    page.get_by_text('New tab unavailable.',exact=False).wait_for()
+    print('Persistent receipt, exact continuation and expired selection recovery verified',flush=True)
     after=page.evaluate("async()=>await (await fetch('/api/home?project=flyingdurian%2FMonolith-Studio')).json()")
     assert after['outbox']==model['outbox']
     assert after['handoff']['work_order']==model['handoff']['work_order']
