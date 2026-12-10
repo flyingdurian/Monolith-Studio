@@ -37,6 +37,16 @@ try:
   assert page.evaluate('gestureRun===null')
   page.emulate_media(reduced_motion='no-preference')
   expect(page.locator('#gestureControls button').first).to_be_enabled()
+  # Explicit cancel while a request is pending must abort it and reject late completion.
+  page.evaluate("""() => {window.originalFetch=window.fetch;window.pendingAborted=false;window.fetch=(url,opts)=>String(url).includes('/gesture-')?new Promise((resolve,reject)=>{opts.signal.addEventListener('abort',()=>{window.pendingAborted=true;reject(new Error('cancelled'))},{once:true})}):window.originalFetch(url,opts)}""")
+  page.locator('#gestureControls button').first.click();expect(page.locator('#stopGesture')).to_be_enabled();expect(page.locator('#gestureStatus')).to_contain_text('Loading')
+  page.locator('#stopGesture').click();assert page.evaluate('pendingAborted&&gestureRun===null');expect(page.locator('#gestureControls button').first).to_be_enabled();expect(page.locator('#gestureStatus')).to_contain_text('stopped')
+  page.evaluate('() => {window.fetch=window.originalFetch}')
+  # A wrong digest must never reach the image element, and a subsequent valid request can recover.
+  page.evaluate("() => {window.oldGestureHash=GESTURES['art-consider'].hash;GESTURES['art-consider'].hash='0'.repeat(64)}")
+  page.locator('#gestureControls button').first.click();expect(page.locator('#gestureStatus')).to_contain_text('unavailable');assert page.evaluate('gestureRun===null');expect(page.locator('#gestureControls button').first).to_be_enabled()
+  page.evaluate("() => {GESTURES['art-consider'].hash=window.oldGestureHash}")
+  page.locator('#gestureControls button').first.click();expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src',__import__('re').compile('^blob:'));page.locator('#stopGesture').click();assert page.evaluate('gestureRun===null')
   page.locator('summary',has_text='Approved character gestures').click()
 
   page.locator('#crewMotion').click();expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director.png')

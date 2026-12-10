@@ -26,7 +26,9 @@ CAPTURED_MEDIA_PINS={
     ("review.ux15.ad18.plate-surface","UX15-interface.jpg"):("13aac51203754129faaf6016483c41aa766115f0b8d42895154655c6cc743ec0","08c363037ff2c0de979d6f2c6eec91ce3cf2bffa",119714,"54767593445ee2787340243abc32b830257de881518fab578ce09ab36ed12cbd",None),
 }
 def eligible_member(row,f):
-    if not isinstance(f,dict) or f.get('archive_sha256') in INELIGIBLE_PACKAGES:return False
+    if not isinstance(f,dict):return False
+    archive=f.get('archive_sha256')
+    if archive is not None and (not hex_value(archive,HEX64) or archive in INELIGIBLE_PACKAGES):return False
     if f.get('storage')!='archive-preview':return not row.get('receipt_only')
     # Captured derivatives require exact package/member/commit provenance.
     pack=row.get('package_sha256')
@@ -66,7 +68,10 @@ def project_registry(raw):
             valid_hash=isinstance(digest,str) and HEX64.fullmatch(digest)
             valid_path=path.startswith('studio/') and all(p not in ('','.','..') for p in path.split('/')) and '\\' not in path
             published=(f.get('storage')=='published-repo' and type(size) is int and 0<size<=MAX_IMAGE and valid_hash and valid_path and isinstance(blob,str) and HEX40.fullmatch(blob) and isinstance(ref,str) and HEX40.fullmatch(ref))
-            images.append(dict(index=i,name=path.split('/')[-1],media='audio' if re.search(r'\.(wav|ogg|flac|mp3)$',path,re.I) else 'image',storage='repo-image' if published else 'not-inline',bytes=size if type(size) is int else None,sha256=digest if valid_hash else None,blob=blob if published else None,ref=ref if published else None,archive_sha256=f.get('archive_sha256') or f.get('archiveSha256')))
+            # Both historical spellings may be present; contradictory or malformed provenance is ineligible.
+            archives=[f[k] for k in ('archive_sha256','archiveSha256') if k in f and f[k] is not None]
+            if any(not hex_value(v,HEX64) or v in INELIGIBLE_PACKAGES for v in archives) or len(set(archives))>1:continue
+            images.append(dict(index=i,name=path.split('/')[-1],media='audio' if re.search(r'\.(wav|ogg|flac|mp3)$',path,re.I) else 'image',storage='repo-image' if published else 'not-inline',bytes=size if type(size) is int else None,sha256=digest if valid_hash else None,blob=blob if published else None,ref=ref if published else None,archive_sha256=archives[0] if archives else None))
         def field(k,n=1000):
             v=row.get(k);return v[:n] if isinstance(v,str) else ''
         pr=row.get('pullRequest');pack=row.get('package');lib=pack.get('path') if isinstance(pack,dict) else None

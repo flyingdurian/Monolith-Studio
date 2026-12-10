@@ -187,6 +187,9 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[bound]))[0]['images'],[valid])
   from overtime_assets import project_registry
   blocked=next(iter(INELIGIBLE_PACKAGES));reg=dict(entries=[dict(id='sample',files=[dict(path='studio/a.png',archive_sha256=blocked)])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
+  for bad in (dict(archive_sha256='e'*64,archiveSha256=blocked),dict(archive_sha256='e'*64,archiveSha256='f'*64),dict(archive_sha256={'bad':'shape'}),dict(archiveSha256='not-a-hash')):
+   reg=dict(entries=[dict(id='sample',files=[dict(path='studio/a.png',**bad)])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
+  self.assertEqual(eligible_rows([dict(row,images=[dict(archive_sha256={'bad':'shape'})])])[0]['images'],[])
   for digest in INELIGIBLE_PACKAGES:
    self.assertEqual(eligible_rows([dict(row,package_sha256=digest)]),[])
    self.assertEqual(captured_receipts([],dict(snap,library_receipts=[dict(row,package_sha256=digest)])),[])
