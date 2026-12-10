@@ -3,7 +3,7 @@ import json,re,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timezone
 from pathlib import Path
-from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID,merge_captured,captured_receipts,CACHE
+from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID,merge_captured,captured_receipts,eligible_rows,CACHE
 ROOT=Path(__file__).resolve().parent
 PROJECT='flyingdurian/Overtime-Restaurant'
 ROLES=["lead-developer","art-director","technical-artist","gameplay-designer","ui-ux-designer","environment-equipment-artist","food-character-artist","audio-director","qa-simulation"]
@@ -17,7 +17,10 @@ def read_public(url):
         if len(data)>65536: raise ValueError('Oversized checkpoint')
         return data.decode('utf-8')
 def seed():
-    return json.loads((ROOT/'overtime_seed.json').read_text(encoding='utf-8'))
+    obj=json.loads((ROOT/'overtime_seed.json').read_text(encoding='utf-8'))
+    if 'assets' in obj or 'library_receipts' in obj:
+        obj['assets']=eligible_rows(obj.get('assets',[]));obj['library_receipts']=captured_receipts(obj['assets'],obj)
+    return obj
 def refresh(fetch=read_public,since=None):
     branch=json.loads(fetch('https://api.github.com/repos/'+PROJECT+'/branches/main'))
     sha=branch['commit']['sha']

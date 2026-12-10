@@ -22,7 +22,7 @@ try:
   expect(page.locator('#crew img')).to_have_count(6)
   expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director-ambient.png')
   page.locator('#crewMotion').click();expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director.png')
-  page.locator('#crewMotion').click();page.emulate_media(reduced_motion='reduce');expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director.png');page.emulate_media(reduced_motion='no-preference')
+  page.locator('#crewMotion').click();page.emulate_media(reduced_motion='reduce');expect(page.locator('#crewMotion')).to_contain_text('paused · reduced motion');expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director.png');page.emulate_media(reduced_motion='no-preference')
   expect(page.locator('.bay[data-state=unknown]').first).to_be_visible()
   expect(page.locator('#hqImage')).to_have_attribute('src','/overtime-art/base.png')
   expect(page.locator('#auto')).to_have_attribute('aria-pressed','true')
@@ -58,6 +58,11 @@ try:
   page.locator('#assetClose').click();
   page.evaluate("""() => {const r=window.fixture.roles[0];r.checkpoint='# Lead Developer\\nA feature is on HOLD for review.\\n```studio-dashboard-1\\n'+JSON.stringify({version:1,project:P,role:IDS[0],assignment:'fixture-2',updated:new Date().toISOString(),activity:'working',summary:'Working on integration',next:'Continue testing',next_owner:'specialist',decisions:[{id:'sample-review',type:'art',title:'Review the sample',question:'Is this design suitable?',why:'It determines the next revision.',assets:['sample']}]})+'\\n```';window.fixture.commit='d'.repeat(40)}""")
   page.locator('#refresh').click();expect(page.locator('#decisionIntro')).to_contain_text('1 specific decision');expect(page.locator('.bay[data-state=working][data-decision=true]')).to_have_count(1);expect(page.locator('#decisionCards')).to_contain_text('Is this design suitable?')
+  # Stale snapshots and expired explicit reports cannot show green even without refresh.
+  page.evaluate('() => {lastLiveCheck=Date.now()-46000}');expect(page.locator('.bay[data-state=working]')).to_have_count(0,timeout=3000)
+  page.evaluate('() => {lastLiveCheck=Date.now();live=false}');assert page.evaluate('stateFor(model.roles[0])')=='unknown'
+  page.evaluate('() => {live=true;lastLiveCheck=Date.now()}');assert page.evaluate('stateFor(model.roles[0])')=='working'
+  page.evaluate("() => {model.roles[0].checkpoint=model.roles[0].checkpoint.replace(/\"updated\":\"[^\"]+\"/, '\"updated\":\"'+new Date(Date.now()-360000).toISOString()+'\"')}");assert page.evaluate('stateFor(model.roles[0])')=='unknown'
   page.locator('#ambient').click();expect(page.locator('#scene')).to_have_class(__import__('re').compile('ambient'))
   # Inline review copy loads automatically, and native audio is available without playback autoplay.
   page.route('**/api/overtime/image?*',lambda r:r.fulfill(status=200,content_type='image/png',body=__import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW2QAAAAASUVORK5CYII=')))

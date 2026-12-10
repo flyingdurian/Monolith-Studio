@@ -161,6 +161,14 @@ class OvertimeHome(unittest.TestCase):
    self.assertEqual(read_route(path,'project=other/repo','GET',art={})[0],'403 Forbidden')
   row=dict(id='library-receipt',package_sha256='a'*64,receipt_only=True)
   snap=dict(project=PROJECT,library_receipts=[row])
-  self.assertEqual(captured_receipts([],snap),[row])
+  self.assertEqual(captured_receipts([],snap),[dict(row,images=[])])
   self.assertEqual(captured_receipts([dict(package_sha256='a'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,project='other/repo')),[])
+  # Canonical ID wins even for a different package; duplicate receipt IDs/packages fail closed.
+  self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
+  self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
+  from overtime_assets import INELIGIBLE_PACKAGES,eligible_rows
+  for digest in INELIGIBLE_PACKAGES:
+   self.assertEqual(eligible_rows([dict(row,package_sha256=digest)]),[])
+   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[dict(row,package_sha256=digest)])),[])
+   self.assertEqual(eligible_rows([dict(row,images=[dict(archive_sha256=digest)])])[0]['images'],[])
