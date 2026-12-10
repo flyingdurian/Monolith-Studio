@@ -36,7 +36,7 @@ try:
   page.evaluate("""() => {window.trial=[];Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.trial.push(t)},configurable:true});window.open=(...a)=>window.trial.push(a)}""")
   send.click();expect(page.get_by_text('Prompt copied.',exact=False)).to_be_visible()
   trial=page.evaluate('window.trial');assert len(trial)==2 and trial[1][0]==dest and 'Overtime Restaurant' in trial[0] and 'Lead Developer' in trial[0] and 'read-only' in trial[0]
-  page.get_by_role('button',name='I have submitted the assignment').click();expect(page.locator('.bay[data-state=working]').first).to_be_visible();page.get_by_role('button',name='Clear my submission marker').click();expect(page.locator('.bay[data-state=working]')).to_have_count(0)
+  expect(page.get_by_role('button',name='I have submitted the assignment')).to_have_count(0)
   page.locator('#close').click();page.locator('.station').nth(1).click();page.locator('input[type=password]').fill(dest);page.locator('input[type=checkbox]').check();page.get_by_role('button',name='Save destination').click();expect(send).to_be_disabled()
   page.locator('#close').click();page.locator('#refresh').click();expect(page.locator('#notice')).to_contain_text('showing last verified snapshot');expect(page.locator('.station')).to_have_count(9)
   page.locator('#sound').click();expect(page.locator('#sound')).to_have_attribute('aria-pressed','true');page.locator('#sound').click()
@@ -44,7 +44,7 @@ try:
   page.evaluate("""() => { window.fixture=JSON.parse(JSON.stringify(model)); window.fixture.historical=false; window.fixture.commit='a'.repeat(40); window.fetch=async()=>({ok:true,json:async()=>window.fixture}); }""")
   page.locator('#refresh').click();expect(page.locator('#lastCheck')).to_contain_text('Authenticated check')
   page.evaluate("""() => { window.fixture=JSON.parse(JSON.stringify(model)); window.fixture.commit='b'.repeat(40); window.fixture.roles[1].checkpoint+='\\n```studio-dashboard-1\\n'+JSON.stringify({version:1,project:P,role:IDS[1],assignment:'fixture',updated:new Date().toISOString(),activity:'blocked',summary:'Blocked test',next:'Resolve test dependency',next_owner:'lead',blocker:'Missing test asset',decisions:[]})+'\\n```'; }""")
-  page.locator('#refresh').click();expect(page.locator('#toast')).to_be_visible();expect(page.locator('#toastTitle')).to_contain_text('Art Director');expect(page.locator('.bay[data-state=blocked]').first).to_be_visible()
+  page.locator('#refresh').click();expect(page.locator('#toast')).to_be_visible();expect(page.locator('#toastTitle')).to_contain_text('Art Director');expect(page.locator('#feed')).to_contain_text('Report updated');expect(page.locator('.bay[data-state=blocked]').first).to_be_visible()
   page.locator('#dismiss').click()
   page.evaluate("""() => { window.fetch=async()=>({ok:true,json:async()=>({project:P,commit:model.commit,unchanged:true})}); }""")
   page.locator('#refresh').click();expect(page.locator('#lastCheck')).to_contain_text('no new checkpoint commit');expect(page.locator('#toast')).to_be_hidden()
@@ -52,7 +52,7 @@ try:
   page.evaluate("""() => { window.fixture=JSON.parse(JSON.stringify(model)); window.fixture.commit='c'.repeat(40); window.fixture.status+='\\n## Phase 05F — latest'; window.fixture.assets=[{id:'sample',owner:'AD',storage:'partial-publish',kind:'candidate',approval:'review only',images:[{index:0,name:'sample.png',storage:'not-inline'}]}]; window.fetch=async()=>({ok:true,json:async()=>window.fixture}); }""")
   page.locator('#refresh').click();expect(page.locator('#phase')).to_have_text('Phase 05F');expect(page.locator('#assetCount')).to_have_text('1')
   page.locator('#assetGrid').get_by_role('button',name='Inspect delivery').click();expect(page.locator('#assetDialog')).to_be_visible()
-  page.get_by_role('button',name='sample.png · not inline').click();expect(page.locator('#assetDetail')).to_contain_text('not eligible')
+  page.get_by_role('button',name='sample.png · not inline').click();expect(page.locator('#assetDetail')).to_contain_text('Preview bytes not available')
   page.locator('#assetClose').click();
   page.evaluate("""() => {const r=window.fixture.roles[0];r.checkpoint='# Lead Developer\\nA feature is on HOLD for review.\\n```studio-dashboard-1\\n'+JSON.stringify({version:1,project:P,role:IDS[0],assignment:'fixture-2',updated:new Date().toISOString(),activity:'working',summary:'Working on integration',next:'Continue testing',next_owner:'specialist',decisions:[{id:'sample-review',type:'art',title:'Review the sample',question:'Is this design suitable?',why:'It determines the next revision.',assets:['sample']}]})+'\\n```';window.fixture.commit='d'.repeat(40)}""")
   page.locator('#refresh').click();expect(page.locator('#decisionIntro')).to_contain_text('1 specific decision');expect(page.locator('.bay[data-state=working][data-decision=true]')).to_have_count(1);expect(page.locator('#decisionCards')).to_contain_text('Is this design suitable?')

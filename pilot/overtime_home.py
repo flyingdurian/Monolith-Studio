@@ -45,8 +45,7 @@ def read_route(path,query,method,reader_factory=None,art=None):
             sha,key,index=(q.get(k,[]) for k in ('commit','id','index'))
             if len(sha)!=1 or not HEX40.fullmatch(sha[0]) or len(key)!=1 or not ID.fullmatch(key[0]) or len(index)!=1 or not re.fullmatch(r'[0-9]{1,3}',index[0]):raise ValueError('Image selection')
             fetch=reader_factory() if reader_factory else None
-            if not callable(fetch):raise ValueError('Private reader unavailable')
-            mime,data=preview(fetch,sha[0],key[0],int(index[0]));return '200 OK',mime,data
+            mime,data=preview(fetch,sha[0],key[0],int(index[0]),snapshot=seed());return '200 OK',mime,data
         except Exception:return '404 Not Found','application/json',b'{"error":"Registered preview unavailable"}'
     if path=='/overtime':return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
     if path in images:

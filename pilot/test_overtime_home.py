@@ -115,3 +115,17 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(set(overtime_artwork(review)),{'base.png'}|{k+'.png' for k in OVERTIME_AVATARS})
   bays['lower-2']['role']='wrong-role'
   with self.assertRaises(ValueError):overtime_artwork(review)
+
+ def test_cached_media_and_dates(self):
+  import tempfile,hashlib
+  from pathlib import Path
+  from overtime_assets import project_registry,preview
+  raw=b'fLaC'+b'fixture';sha='a'*40;digest=hashlib.sha256(raw).hexdigest();blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+  row=dict(id='audio',owner='AU',delivered_at='2026-12-10T12:00:00Z',registered_at='2026-12-10',files=[dict(path='studio/assets/cue.flac',storage='published-repo',ref=sha,gitBlob=blob,sha256=digest,bytes=len(raw))])
+  rows=project_registry(json.dumps({'entries':[row]}));self.assertEqual(rows[0]['images'][0]['media'],'audio');self.assertEqual(rows[0]['delivered_at'],'2026-12-10T12:00:00+00:00');self.assertIsNone(rows[0]['registered_at'])
+  with tempfile.TemporaryDirectory() as root:
+   path=Path(root);(path/digest).write_bytes(raw);snap=dict(project=PROJECT,commit=sha,assets=rows)
+   self.assertEqual(preview(None,sha,'audio',0,snapshot=snap,cache=path),('audio/flac',raw))
+   with self.assertRaises(ValueError):preview(None,'b'*40,'audio',0,snapshot=snap,cache=path)
+   (path/digest).write_bytes(raw+b'x')
+   with self.assertRaises(ValueError):preview(None,sha,'audio',0,snapshot=snap,cache=path)
