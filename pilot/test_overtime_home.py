@@ -136,12 +136,13 @@ class OvertimeHome(unittest.TestCase):
   from overtime_assets import merge_captured,preview
   sha='a'*40;raw=b'\xff\xd8\xfffixture';digest=hashlib.sha256(raw).hexdigest();blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
   media=dict(index=900,name='review.jpg',media='image',storage='archive-preview',sha256=digest,blob=blob,bytes=len(raw),archive_sha256='c'*64,source_sha256='d'*64,preview_commit=sha)
-  old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,images=[media])
+  old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,registered_at='2026-12-10T11:56:58Z',images=[media])
   snap=dict(project=PROJECT,commit=sha,assets=[old])
   def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
   self.assertEqual(merge_captured([row()],snap)[0]['images'],[media])
   self.assertEqual(merge_captured([row('e'*64)],snap)[0]['images'],[])
   self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['images'],[])
+  self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['registered_at'],old['registered_at'])
   self.assertEqual(merge_captured([row()],dict(snap,project='other/repo'))[0]['images'],[])
   with tempfile.TemporaryDirectory() as root:
    path=Path(root);(path/digest).write_bytes(raw)

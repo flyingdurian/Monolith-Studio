@@ -53,7 +53,10 @@ def merge_captured(rows,snapshot):
     old={r['id']:r for r in snapshot.get('assets',[]) if isinstance(r,dict) and 'id' in r}
     for row in rows:
         prev=old.get(row['id'])
-        if not prev or not row.get('source_commit') or row['source_commit']!=prev.get('source_commit'):continue
+        if not prev:continue
+        # The stable registry ID preserves first-registration time even across source revisions.
+        if not row.get('registered_at') and timestamp(prev.get('registered_at')):row['registered_at']=prev['registered_at']
+        if not row.get('source_commit') or row['source_commit']!=prev.get('source_commit'):continue
         if not row.get('source_at') and timestamp(prev.get('source_at')):row['source_at']=prev['source_at']
         current_hashes={f.get('sha256') for f in row['images']}
         for f in prev.get('images',[]):
