@@ -12,6 +12,8 @@ function createLifeMotion(){
   const keys=new Set(assetKeys),out=Object.create(null);
   for(const [name,clip] of Object.entries(clips)){
    if(!STATES.includes(name)||!plain(clip)||Object.keys(clip).sort().join(',')!=='frames,loop'||typeof clip.loop!=='boolean'||!Array.isArray(clip.frames)||clip.frames.length<1||clip.frames.length>48)throw Error('Invalid clip');
+   if(Array.from({length:clip.frames.length},(_,i)=>i).some(i=>!Object.hasOwn(clip.frames,i)))throw Error('Sparse frames');
+   if(name==='celebrate'&&clip.loop)throw Error('Delivery reaction must be one-shot');
    let duration=0;const frames=clip.frames.map(f=>{
     if(!plain(f)||Object.keys(f).sort().join(',')!=='asset,ms'||!keys.has(f.asset)||!Number.isInteger(f.ms)||f.ms<40||f.ms>10000)throw Error('Invalid frame');
     duration+=f.ms;return Object.freeze({asset:f.asset,ms:f.ms});
@@ -22,7 +24,7 @@ function createLifeMotion(){
   return Object.freeze(out);
  }
  function evidenceState(record,now,maxAge=300000){
-  if(!plain(record)||record.source!=='recorded-report'||record.identityVerified!==true||typeof record.at!=='number'||!Number.isFinite(record.at)||!Number.isFinite(now)||record.at>now||now-record.at>maxAge||!Object.hasOwn(REQUIRED,record.state))return null;
+  if(!plain(record)||record.source!=='recorded-report'||record.identityVerified!==true||typeof record.at!=='number'||!Number.isFinite(record.at)||!Number.isFinite(now)||record.at>now||now-record.at>maxAge||typeof record.state!=='string'||!Object.hasOwn(REQUIRED,record.state))return null;
   return record.state;
  }
  function choose(clips,opts={}){

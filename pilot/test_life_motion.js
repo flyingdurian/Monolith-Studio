@@ -29,4 +29,10 @@ function testLifeMotion(api,assert){
  assert.throws(()=>api.validate({...raw,idle:{loop:true,frames:[{asset:'idle-a',ms:0}]}},keys));
  assert.throws(()=>api.validate(raw,[...keys,'https://external.test']));
 }
-testLifeMotion(api,assert);console.log('LIFE multi-clip scheduler: 26 assertions passed');
+testLifeMotion(api,assert);
+const neutral={loop:true,frames:[{asset:'neutral',ms:100}]};
+const keys=['neutral','a','b'];
+assert.throws(()=>api.validate({neutral,idle:{loop:true,frames:[,{asset:'a',ms:100}]}},keys));
+assert.throws(()=>api.validate({neutral,celebrate:{loop:true,frames:[{asset:'a',ms:100},{asset:'b',ms:100}]}},keys));
+assert.equal(api.evidenceState({source:'recorded-report',identityVerified:true,at:1,state:['working']},2),null);
+console.log('LIFE multi-clip scheduler: 29 assertions passed');
