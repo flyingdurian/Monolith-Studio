@@ -83,13 +83,15 @@ class ReadOnlyGitHub:
         if remaining<=0:raise ValueError('Overtime refresh deadline')
         request=urllib.request.Request(target,headers={'Authorization':'Bearer '+self.token,'Accept':'application/vnd.github+json','User-Agent':'Monolith-Studio-private-test','X-GitHub-Api-Version':'2022-11-28'},method='GET')
         with self.opener.open(request,timeout=min(5,remaining)) as response:
-            data=response.read(200001)
-            if len(data)>200000:raise ValueError('Overtime response too large')
+            limit=524288 if raw and raw[2]=='STATUS.md' else 65536
+            budget=limit*2+32768
+            data=response.read(budget+1)
+            if len(data)>budget:raise ValueError('Overtime response too large')
         if url==branch:return data.decode('utf-8')
         obj=json.loads(data)
         if obj.get('type')!='file' or obj.get('encoding')!='base64':raise ValueError('Expected checkpoint file')
         content=base64.b64decode(''.join(obj['content'].split()),validate=True)
-        if not 0<len(content)<=65536:raise ValueError('Checkpoint size')
+        if not 0<len(content)<=limit:raise ValueError('Checkpoint size')
         return content.decode('utf-8')
 
 def create_hosted(private_root,origin,secret,store,fetch_factory=None,*,life_review_root=None):

@@ -26,7 +26,7 @@ def refresh(fetch=read_public,since=None):
     paths=['STATUS.md','PROJECT.md']+['roles/'+r+'.md' for r in ROLES]
     with ThreadPoolExecutor(max_workers=6) as pool:
         rows=list(pool.map(lambda p:fetch(base+p),paths))
-    if not all(isinstance(r,str) and 0<len(r)<=65536 for r in rows): raise ValueError('Invalid checkpoint')
+    if not all(isinstance(r,str) and 0<len(r.encode('utf-8'))<=(524288 if p=='STATUS.md' else 65536) for p,r in zip(paths,rows)): raise ValueError('Invalid checkpoint')
     return dict(project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
 def read_route(path,query,method,reader_factory=None,art=None):
     if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/overtime-art/base.png'): return None

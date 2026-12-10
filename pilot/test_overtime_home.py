@@ -63,3 +63,10 @@ class OvertimeHome(unittest.TestCase):
   for u in ('https://evil.example/','https://raw.githubusercontent.com/'+PROJECT+'/'+'a'*40+'/studio/roles/not-registered.md','https://api.github.com/repos/'+PROJECT+'/issues'):
    with self.assertRaises(ValueError):g.overtime_read(u)
   g.opener.open.assert_not_called()
+
+ def test_grown_status_snapshot(self):
+  def f(url):
+   if url.endswith('/branches/main'):return json.dumps({'commit':{'sha':'a'*40}})
+   return 'x'*73000 if url.endswith('/STATUS.md') else 'checkpoint'
+  self.assertEqual(len(refresh(f)['status']),73000)
+  with self.assertRaises(ValueError):refresh(lambda u:json.dumps({'commit':{'sha':'a'*40}}) if u.endswith('/branches/main') else 'x'*524289)
