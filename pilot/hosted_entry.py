@@ -72,27 +72,30 @@ class ReadOnlyGitHub:
     def overtime_read(self,url):
         """Dedicated private Overtime read capability; no general scope expansion."""
         from overtime_home import PROJECT,ROLES
+        from overtime_assets import REGISTRY,MAX_IMAGE
         import base64,re
         branch='https://api.github.com/repos/'+PROJECT+'/branches/main'
-        paths={'STATUS.md','PROJECT.md'}|{'roles/'+r+'.md' for r in ROLES}
+        paths={'STATUS.md','PROJECT.md',REGISTRY}|{'roles/'+r+'.md' for r in ROLES}
         raw=re.fullmatch(r'https://raw\.githubusercontent\.com/'+re.escape(PROJECT)+r'/([0-9a-f]{40})/studio/(.+)',url)
+        blob=re.fullmatch(r'https://api\.github\.com/repos/'+re.escape(PROJECT)+r'/git/blobs/([0-9a-f]{40})',url)
         if url==branch: target=branch
         elif raw and raw[2] in paths: target='https://api.github.com/repos/'+PROJECT+'/contents/studio/'+raw[2]+'?ref='+raw[1]
+        elif blob: target=url
         else: raise ValueError('Overtime read outside fixed scope')
         remaining=self.deadline-time.monotonic()
         if remaining<=0:raise ValueError('Overtime refresh deadline')
         request=urllib.request.Request(target,headers={'Authorization':'Bearer '+self.token,'Accept':'application/vnd.github+json','User-Agent':'Monolith-Studio-private-test','X-GitHub-Api-Version':'2022-11-28'},method='GET')
         with self.opener.open(request,timeout=min(5,remaining)) as response:
-            limit=524288 if raw and raw[2]=='STATUS.md' else 65536
+            limit=MAX_IMAGE if blob else (524288 if raw and raw[2] in ('STATUS.md',REGISTRY) else 65536)
             budget=limit*2+32768
             data=response.read(budget+1)
             if len(data)>budget:raise ValueError('Overtime response too large')
         if url==branch:return data.decode('utf-8')
         obj=json.loads(data)
-        if obj.get('type')!='file' or obj.get('encoding')!='base64':raise ValueError('Expected checkpoint file')
+        if obj.get('encoding')!='base64' or (not blob and obj.get('type')!='file') or (blob and obj.get('sha')!=blob[1]):raise ValueError('Expected pinned file')
         content=base64.b64decode(''.join(obj['content'].split()),validate=True)
         if not 0<len(content)<=limit:raise ValueError('Checkpoint size')
-        return content.decode('utf-8')
+        return content if blob else content.decode('utf-8')
 
 def create_hosted(private_root,origin,secret,store,fetch_factory=None,*,life_review_root=None):
     review,hq,catalog,seed_data=pinned_runtime(private_root)

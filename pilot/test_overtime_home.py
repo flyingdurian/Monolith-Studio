@@ -11,8 +11,9 @@ class OvertimeHome(unittest.TestCase):
   def f(url):
    calls.append(url)
    if url.startswith('https://api.github.com/'):return json.dumps({'commit':{'sha':sha}})
+   if url.endswith('/assets/registry.json'):return json.dumps({'entries':[]})
    return 'checkpoint'
-  p=refresh(f);self.assertEqual(p['commit'],sha);self.assertEqual(len(calls),12);self.assertEqual(len(p['roles']),9)
+  p=refresh(f);self.assertEqual(p['commit'],sha);self.assertEqual(len(calls),13);self.assertEqual(len(p['roles']),9)
   self.assertTrue(all(u.startswith('https://raw.githubusercontent.com/'+PROJECT+'/'+sha+'/studio/') for u in calls[1:]))
  def test_invalid_commit(self):
   with self.assertRaises(ValueError):refresh(lambda u:json.dumps({'commit':{'sha':'../other'}}))
@@ -67,6 +68,30 @@ class OvertimeHome(unittest.TestCase):
  def test_grown_status_snapshot(self):
   def f(url):
    if url.endswith('/branches/main'):return json.dumps({'commit':{'sha':'a'*40}})
+   if url.endswith('/assets/registry.json'):return json.dumps({'entries':[],'padding':'x'*190000})
    return 'x'*73000 if url.endswith('/STATUS.md') else 'checkpoint'
   self.assertEqual(len(refresh(f)['status']),73000)
   with self.assertRaises(ValueError):refresh(lambda u:json.dumps({'commit':{'sha':'a'*40}}) if u.endswith('/branches/main') else 'x'*524289)
+
+ def test_registered_preview(self):
+  import hashlib
+  from overtime_assets import project_registry
+  raw=b'\x89PNG\r\n\x1a\nfixture';sha='a'*40
+  digest=hashlib.sha256(raw).hexdigest();blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+  file=dict(path='studio/assets/sample.png',storage='published-repo',ref=sha,gitBlob=blob,sha256=digest,bytes=len(raw))
+  reg=json.dumps({'entries':[dict(id='sample',owner='AD',files=[file,dict(destination='studio/assets/private.png',storage='pending-binary-transport',sha256=digest,bytes=len(raw))])]})
+  calls=[]
+  def f(url):
+   calls.append(url)
+   if url.endswith('/assets/registry.json'):return reg
+   if url.endswith('/git/blobs/'+blob):return raw
+   raise AssertionError('Unexpected URL')
+  q='commit='+sha+'&id=sample&index=0'
+  self.assertEqual(read_route('/api/overtime/image',q,'GET',lambda:f),('200 OK','image/png',raw))
+  self.assertEqual(len(calls),2)
+  self.assertEqual(read_route('/api/overtime/image',q.replace('index=0','index=1'),'GET',lambda:f)[0],'404 Not Found')
+  self.assertEqual(len(calls),3)
+  self.assertEqual(read_route('/api/overtime/image',q+'&project=other/repo','GET',lambda:f)[0],'403 Forbidden')
+  self.assertEqual(read_route('/api/overtime/image',q,'POST',lambda:f)[0],'403 Forbidden')
+  self.assertEqual(read_route('/api/overtime/image',q,'GET',lambda:lambda u:reg if u.endswith('.json') else raw+b'x')[0],'404 Not Found')
+  with self.assertRaises(ValueError):project_registry(json.dumps({'entries':[{'id':'sample'},{'id':'sample'}]}))
