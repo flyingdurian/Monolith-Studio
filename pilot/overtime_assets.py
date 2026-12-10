@@ -25,6 +25,20 @@ CAPTURED_MEDIA_PINS={
     ("dining.ad18.ad14.widened.plate","AD18-dining.jpg"):("94990c9faa336d76a5c5837afa8fbb993e055e37f8c8129720ce908553f02b02","06fe7156a5f667175ff6f27522ad4def788e85ff",171192,"ca475ca335d6c4b26a3a7811771ccfa83f8cb8cdb919ec094f392498b5c8f1ce",None),
     ("review.ux15.ad18.plate-surface","UX15-interface.jpg"):("13aac51203754129faaf6016483c41aa766115f0b8d42895154655c6cc743ec0","08c363037ff2c0de979d6f2c6eec91ce3cf2bffa",119714,"54767593445ee2787340243abc32b830257de881518fab578ce09ab36ed12cbd",None),
 }
+# The capture snapshot revision was recovered from the immutable PILOT09 seed header;
+# canonical source revisions below were independently reconciled with that exact
+# Overtime registry. The two Library-only receipts have no canonical source revision.
+CAPTURE_SNAPSHOT='b91b09425647666b06940f56993aa6072ac0fcad'
+CAPTURED_LINEAGE={
+ 'kitchen.ad19.painted.review':(True,None,'kitchen_844x390.png'),
+ 'library.ee15.cart.visual':(True,None,'cart_visual_decision.png'),
+ 'review.ta17.ad18.three-row.painted-stage':(False,'2349203cac25dfecd58d7911cee2c4e41e5e0c3c','review/three_rows_happy_844x390.png'),
+ 'review.fc13.ad18.front-row':(False,'0ddbaf8351b72635b56e900ee6e85f199e23bee7','happy_844x390.png'),
+ 'dining.ee14.ad18.painted-stage.review':(False,'70aecc8c963ac862e5a15bbdcec351713b90618c','occupied_3_rows_native.png'),
+ 'cart.ee14.option-p.review':(False,'c4afb8f9fc9941d7a22c3d440e3e4b9744119b3d','cart_map_decision.png'),
+ 'dining.ad18.ad14.widened.plate':(False,'b7832e050aa80697d253434b454d3beeb4141d62','widened_ad14_diner_aisle.png'),
+ 'review.ux15.ad18.plate-surface':(False,'f17a07ab64e6a93bc55954db53e83aa8ca36ea60','UX15_AD18_plate_surface_review.png'),
+}
 def eligible_member(row,f):
     if not isinstance(f,dict):return False
     archive=f.get('archive_sha256')
@@ -36,8 +50,14 @@ def eligible_member(row,f):
     key=(row.get('id'),f.get('name'))
     if not all(isinstance(x,str) for x in key):return False
     if CAPTURED_MEDIA_PINS.get(key)!=(f.get('sha256'),f.get('blob'),f.get('bytes'),f.get('source_sha256'),f.get('archive_sha256')):return False
-    if row.get('receipt_only'):return hex_value(pack,HEX64) and pack==f.get('archive_sha256')
-    return hex_value(row.get('source_commit'),HEX40)
+    lineage=CAPTURED_LINEAGE.get(key[0])
+    if lineage is None or f.get('preview_commit')!=CAPTURE_SNAPSHOT:return False
+    receipt,source,member=lineage
+    if (row.get('receipt_only') is True)!=receipt or pack!=archive:return False
+    if f.get('source_member') not in (None,member):return False
+    # Library receipts are archive-bound, never canonical Git revision claims.
+    if receipt:return hex_value(pack,HEX64)
+    return row.get('source_commit')==source
 def eligible_rows(rows):
     return [dict(r,images=[f for f in r.get('images',[]) if eligible_member(r,f)]) for r in rows if isinstance(r,dict) and r.get('package_sha256') not in INELIGIBLE_PACKAGES]
 def timestamp(value):
@@ -96,7 +116,7 @@ def merge_captured(rows,snapshot):
             if f.get('storage')!='archive-preview' or type(f.get('index')) is not int or not 900<=f['index']<=999:continue
             exact_package=bool(row.get('package_sha256') and row['package_sha256']==prev.get('package_sha256')==f.get('archive_sha256'))
             exact_member=f.get('source_sha256') in current_hashes and isinstance(f.get('source_sha256'),str) and HEX64.fullmatch(f['source_sha256'])
-            if (exact_package or exact_member) and eligible_member(row,f) and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
+            if (exact_package or exact_member) and f.get('preview_commit')==snapshot.get('commit') and eligible_member(row,f) and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
     return rows
 def captured_receipts(rows,snapshot):
     """Library receipts are captured review evidence, never canonical registration."""
@@ -107,7 +127,9 @@ def captured_receipts(rows,snapshot):
     for r in eligible_rows(snapshot.get('library_receipts',[])):
         key=r.get('id');pack=r.get('package_sha256')
         if not isinstance(key,str) or not ID.fullmatch(key) or key in seen or not isinstance(pack,str) or not HEX64.fullmatch(pack) or pack in registered or r.get('receipt_only') is not True:continue
-        seen.add(key);registered.add(pack);result.append(r)
+        seen.add(key);registered.add(pack)
+        # Do not expose any unverified canonical source claim on a Library-only receipt.
+        clean=dict(r,images=[f for f in r['images'] if f.get('preview_commit')==snapshot.get('commit')]);clean.pop('source_commit',None);result.append(clean)
     return result
 def verified_media(f,data):
     if not isinstance(data,bytes) or len(data)!=f['bytes'] or hashlib.sha256(data).hexdigest()!=f['sha256'] or hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=f['blob']:raise ValueError('Media integrity')

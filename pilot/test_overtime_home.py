@@ -147,10 +147,19 @@ class OvertimeHome(unittest.TestCase):
   media=dict(index=900,name='review.jpg',media='image',storage='archive-preview',sha256=digest,blob=blob,bytes=len(raw),archive_sha256='c'*64,source_sha256='d'*64,preview_commit=sha)
   from unittest.mock import patch
   pin=patch('overtime_assets.CAPTURED_MEDIA_PINS',{('sample','review.jpg'):(digest,blob,len(raw),'d'*64,'c'*64)});pin.start();self.addCleanup(pin.stop)
+  lineage=patch('overtime_assets.CAPTURED_LINEAGE',{'sample':(False,'b'*40,'source.png')});lineage.start();self.addCleanup(lineage.stop)
+  capture=patch('overtime_assets.CAPTURE_SNAPSHOT',sha);capture.start();self.addCleanup(capture.stop)
   old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,registered_at='2026-12-10T11:56:58Z',images=[media])
   snap=dict(project=PROJECT,commit=sha,assets=[old])
   def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
   self.assertEqual(merge_captured([row()],snap)[0]['images'],[media])
+  from overtime_assets import eligible_member
+  self.assertFalse(eligible_member(row(source='f'*40),media))
+  self.assertFalse(eligible_member(row(package='e'*64),media))
+  self.assertFalse(eligible_member(row(),dict(media,preview_commit='f'*40)))
+  self.assertFalse(eligible_member(row(),dict(media,source_member='wrong.png')))
+  self.assertFalse(eligible_member(dict(row(),receipt_only=True),media))
+  self.assertEqual(merge_captured([row()],dict(snap,commit='f'*40))[0]['images'],[])
   self.assertEqual(merge_captured([row()],dict(snap,assets=[dict(old,images=[dict(media,source_sha256=None)])]))[0]['images'],[])
   self.assertEqual(merge_captured([row('e'*64)],snap)[0]['images'],[])
   self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['images'],[])
@@ -183,8 +192,11 @@ class OvertimeHome(unittest.TestCase):
   valid=dict(index=900,name='review.jpg',storage='archive-preview',archive_sha256='a'*64,source_sha256='d'*64,preview_commit='b'*40,sha256='e'*64,blob='f'*40,bytes=10)
   from unittest.mock import patch
   pin=patch('overtime_assets.CAPTURED_MEDIA_PINS',{(row['id'],'review.jpg'):('e'*64,'f'*40,10,'d'*64,'a'*64)});pin.start();self.addCleanup(pin.stop)
+  lineage=patch('overtime_assets.CAPTURED_LINEAGE',{row['id']:(True,None,'source.png')});lineage.start();self.addCleanup(lineage.stop)
+  capture=patch('overtime_assets.CAPTURE_SNAPSHOT','b'*40);capture.start();self.addCleanup(capture.stop)
   bound=dict(row,source_commit='c'*40,images=[valid,dict(valid,archive_sha256='e'*64),dict(valid,source_sha256=None),dict(valid,preview_commit=None),dict(valid,sha256='0'*64)])
-  self.assertEqual(captured_receipts([],dict(snap,library_receipts=[bound]))[0]['images'],[valid])
+  captured=captured_receipts([],dict(snap,commit='b'*40,library_receipts=[bound]))[0];self.assertEqual(captured['images'],[valid]);self.assertNotIn('source_commit',captured)
+  self.assertEqual(captured_receipts([],dict(snap,commit='f'*40,library_receipts=[bound]))[0]['images'],[])
   from overtime_assets import project_registry
   blocked=next(iter(INELIGIBLE_PACKAGES));reg=dict(entries=[dict(id='sample',files=[dict(path='studio/a.png',archive_sha256=blocked)])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
   for bad in (dict(archive_sha256='e'*64,archiveSha256=blocked),dict(archive_sha256='e'*64,archiveSha256='f'*64),dict(archive_sha256={'bad':'shape'}),dict(archiveSha256='not-a-hash')):
