@@ -42,11 +42,26 @@ def project_registry(raw):
         def field(k,n=1000):
             v=row.get(k);return v[:n] if isinstance(v,str) else ''
         pr=row.get('pullRequest');pack=row.get('package');lib=pack.get('path') if isinstance(pack,dict) else None
-        result.append(dict(id=key,delivered_at=timestamp(row.get('delivered_at')),registered_at=timestamp(row.get('registered_at')),source_commit=field('sourceCommit',40),owner=field('owner',80),kind=field('kind',160),approval=field('approval'),storage=field('storage',100),next=field('next'),pr=pr if type(pr) is int and 0<pr<100000 else None,library=lib[:300] if isinstance(lib,str) and lib.startswith('/Overtime Restaurant/') else None,images=images))
+        result.append(dict(id=key,package_sha256=pack.get('sha256') if isinstance(pack,dict) and isinstance(pack.get('sha256'),str) and HEX64.fullmatch(pack['sha256']) else None,delivered_at=timestamp(row.get('delivered_at')),registered_at=timestamp(row.get('registered_at')),source_commit=field('sourceCommit',40),owner=field('owner',80),kind=field('kind',160),approval=field('approval'),storage=field('storage',100),next=field('next'),pr=pr if type(pr) is int and 0<pr<100000 else None,library=lib[:300] if isinstance(lib,str) and lib.startswith('/Overtime Restaurant/') else None,images=images))
     return result
 def registry_at(fetch,sha):
     if not isinstance(sha,str) or not HEX40.fullmatch(sha):raise ValueError('Registry commit')
     return project_registry(fetch('https://raw.githubusercontent.com/'+PROJECT+'/'+sha+'/studio/'+REGISTRY))
+def merge_captured(rows,snapshot):
+    """Only retain privately verified review copies while their exact source stays registered."""
+    if not snapshot or snapshot.get('project')!=PROJECT:return rows
+    old={r['id']:r for r in snapshot.get('assets',[]) if isinstance(r,dict) and 'id' in r}
+    for row in rows:
+        prev=old.get(row['id'])
+        if not prev or not row.get('source_commit') or row['source_commit']!=prev.get('source_commit'):continue
+        if not row.get('source_at') and timestamp(prev.get('source_at')):row['source_at']=prev['source_at']
+        current_hashes={f.get('sha256') for f in row['images']}
+        for f in prev.get('images',[]):
+            if f.get('storage')!='archive-preview' or type(f.get('index')) is not int or not 900<=f['index']<=999:continue
+            exact_package=bool(row.get('package_sha256') and row['package_sha256']==prev.get('package_sha256')==f.get('archive_sha256'))
+            exact_member=f.get('source_sha256') in current_hashes and isinstance(f.get('source_sha256'),str) and HEX64.fullmatch(f['source_sha256'])
+            if exact_package or exact_member:row['images'].append(dict(f))
+    return rows
 def verified_media(f,data):
     if not isinstance(data,bytes) or len(data)!=f['bytes'] or hashlib.sha256(data).hexdigest()!=f['sha256'] or hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=f['blob']:raise ValueError('Media integrity')
     if data.startswith(b'\x89PNG\r\n\x1a\n'):mime='image/png';ext=('.png',)
@@ -64,8 +79,8 @@ def preview(fetch,sha,key,index,*,snapshot=None,cache=CACHE):
         rows=snapshot['assets']
     else:
         if not callable(fetch):raise ValueError('Private reader unavailable')
-        rows=registry_at(fetch,sha)
-    matches=[f for r in rows if r['id']==key for f in r['images'] if f['index']==index and f['storage']=='repo-image']
+        rows=merge_captured(registry_at(fetch,sha),snapshot)
+    matches=[f for r in rows if r['id']==key for f in r['images'] if f['index']==index and f['storage'] in ('repo-image','archive-preview')]
     if len(matches)!=1:raise ValueError('Media not eligible')
     f=matches[0]
     if not isinstance(f.get('blob'),str) or not HEX40.fullmatch(f['blob']) or not isinstance(f.get('sha256'),str) or not HEX64.fullmatch(f['sha256']) or type(f.get('bytes')) is not int or not 0<f['bytes']<=MAX_IMAGE:raise ValueError('Media metadata')
@@ -73,5 +88,5 @@ def preview(fetch,sha,key,index,*,snapshot=None,cache=CACHE):
     if candidate.is_file():
         with candidate.open('rb') as handle:data=handle.read(MAX_IMAGE+1)
         return verified_media(f,data)
-    if not callable(fetch):raise ValueError('Private reader unavailable')
+    if f['storage']=='archive-preview' or not callable(fetch):raise ValueError('Private cached review copy unavailable')
     return verified_media(f,fetch('https://api.github.com/repos/'+PROJECT+'/git/blobs/'+f['blob']))

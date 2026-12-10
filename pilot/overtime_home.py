@@ -3,7 +3,7 @@ import json,re,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timezone
 from pathlib import Path
-from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID
+from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID,merge_captured
 ROOT=Path(__file__).resolve().parent
 PROJECT='flyingdurian/Overtime-Restaurant'
 ROLES=["lead-developer","art-director","technical-artist","gameplay-designer","ui-ux-designer","environment-equipment-artist","food-character-artist","audio-director","qa-simulation"]
@@ -28,7 +28,7 @@ def refresh(fetch=read_public,since=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         rows=list(pool.map(lambda p:fetch(base+p),paths))
     if not all(isinstance(r,str) and 0<len(r.encode('utf-8'))<=(524288 if p=='STATUS.md' else 65536) for p,r in zip(paths,rows)): raise ValueError('Invalid checkpoint')
-    assets=registry_at(fetch,sha)
+    assets=merge_captured(registry_at(fetch,sha),seed())
     return dict(assets=assets,project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
 def read_route(path,query,method,reader_factory=None,art=None):
     images={'/overtime-art/'+k+'.png' for k in ('base','art-director','gameplay-designer','audio-director','qa-simulation')}

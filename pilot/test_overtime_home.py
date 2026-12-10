@@ -129,3 +129,22 @@ class OvertimeHome(unittest.TestCase):
    with self.assertRaises(ValueError):preview(None,'b'*40,'audio',0,snapshot=snap,cache=path)
    (path/digest).write_bytes(raw+b'x')
    with self.assertRaises(ValueError):preview(None,sha,'audio',0,snapshot=snap,cache=path)
+
+ def test_captured_preview_provenance_and_isolation(self):
+  import hashlib,tempfile
+  from pathlib import Path
+  from overtime_assets import merge_captured,preview
+  sha='a'*40;raw=b'\xff\xd8\xfffixture';digest=hashlib.sha256(raw).hexdigest();blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+  media=dict(index=900,name='review.jpg',media='image',storage='archive-preview',sha256=digest,blob=blob,bytes=len(raw),archive_sha256='c'*64,source_sha256='d'*64,preview_commit=sha)
+  old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,images=[media])
+  snap=dict(project=PROJECT,commit=sha,assets=[old])
+  def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
+  self.assertEqual(merge_captured([row()],snap)[0]['images'],[media])
+  self.assertEqual(merge_captured([row('e'*64)],snap)[0]['images'],[])
+  self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['images'],[])
+  self.assertEqual(merge_captured([row()],dict(snap,project='other/repo'))[0]['images'],[])
+  with tempfile.TemporaryDirectory() as root:
+   path=Path(root);(path/digest).write_bytes(raw)
+   self.assertEqual(preview(None,sha,'sample',900,snapshot=snap,cache=path),('image/jpeg',raw))
+   (path/digest).unlink()
+   with self.assertRaises(ValueError):preview(lambda u:(_ for _ in ()).throw(AssertionError('Must never fetch derivative from Git')),sha,'sample',900,snapshot=snap,cache=path)
