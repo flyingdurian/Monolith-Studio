@@ -45,6 +45,12 @@ try:
   page.locator('#dismiss').click()
   page.evaluate("""() => { window.fetch=async()=>({ok:true,json:async()=>({project:P,commit:model.commit,unchanged:true})}); }""")
   page.locator('#refresh').click();expect(page.locator('#lastCheck')).to_contain_text('no new checkpoint commit');expect(page.locator('#toast')).to_be_hidden()
+  # Current registry cards and local preview denial use synthetic metadata only.
+  page.evaluate("""() => { window.fixture=JSON.parse(JSON.stringify(model)); window.fixture.commit='c'.repeat(40); window.fixture.status+='\\n## Phase 05F — latest'; window.fixture.assets=[{id:'sample',owner:'AD',storage:'partial-publish',kind:'candidate',approval:'review only',images:[{index:0,name:'sample.png',storage:'not-inline'}]}]; window.fetch=async()=>({ok:true,json:async()=>window.fixture}); }""")
+  page.locator('#refresh').click();expect(page.locator('#phase')).to_have_text('Phase 05F');expect(page.locator('#assetCount')).to_have_text('1')
+  page.locator('#assetGrid').get_by_role('button',name='Inspect delivery').click();expect(page.locator('#assetDialog')).to_be_visible()
+  page.get_by_role('button',name='sample.png · not inline').click();expect(page.locator('#assetDetail')).to_contain_text('not eligible')
+  page.locator('#assetClose').click();page.locator('#ambient').click();expect(page.locator('#scene')).to_have_class(__import__('re').compile('ambient'))
   browser.close()
 finally:server.shutdown();server.server_close()
 print('Overtime nine-role browser fixture: local bindings, rejection, combined handoff intent, refresh fallback, sound toggle passed')
