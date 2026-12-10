@@ -65,6 +65,11 @@ def merge_captured(rows,snapshot):
             exact_member=f.get('source_sha256') in current_hashes and isinstance(f.get('source_sha256'),str) and HEX64.fullmatch(f['source_sha256'])
             if exact_package or exact_member:row['images'].append(dict(f))
     return rows
+def captured_receipts(rows,snapshot):
+    """Library receipts are captured review evidence, never canonical registration."""
+    if not snapshot or snapshot.get('project')!=PROJECT:return []
+    registered={r.get('package_sha256') for r in rows if r.get('package_sha256')}
+    return [r for r in snapshot.get('library_receipts',[]) if r.get('package_sha256') not in registered and r.get('receipt_only') is True]
 def verified_media(f,data):
     if not isinstance(data,bytes) or len(data)!=f['bytes'] or hashlib.sha256(data).hexdigest()!=f['sha256'] or hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=f['blob']:raise ValueError('Media integrity')
     if data.startswith(b'\x89PNG\r\n\x1a\n'):mime='image/png';ext=('.png',)
@@ -79,7 +84,7 @@ def verified_media(f,data):
     return mime,data
 def preview(fetch,sha,key,index,*,snapshot=None,cache=CACHE):
     if snapshot and snapshot.get('project')==PROJECT and snapshot.get('commit')==sha and isinstance(snapshot.get('assets'),list):
-        rows=snapshot['assets']
+        rows=snapshot['assets']+snapshot.get('library_receipts',[])
     else:
         if not callable(fetch):raise ValueError('Private reader unavailable')
         rows=merge_captured(registry_at(fetch,sha),snapshot)

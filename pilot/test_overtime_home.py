@@ -149,3 +149,18 @@ class OvertimeHome(unittest.TestCase):
    self.assertEqual(preview(None,sha,'sample',900,snapshot=snap,cache=path),('image/jpeg',raw))
    (path/digest).unlink()
    with self.assertRaises(ValueError):preview(lambda u:(_ for _ in ()).throw(AssertionError('Must never fetch derivative from Git')),sha,'sample',900,snapshot=snap,cache=path)
+
+ def test_motion_and_library_receipt_scope(self):
+  from overtime_home import motion_asset
+  from overtime_assets import captured_receipts
+  self.assertIsNone(motion_asset('lead-developer-ambient.png',{'base.png':b'wrong'}))
+  self.assertIsNone(motion_asset('../invalid.png',{}))
+  for path in ('/overtime-art/lead-developer.png','/overtime-art/creative-director-ambient.png'):
+   self.assertEqual(read_route(path,'','GET',art={})[0],'404 Not Found')
+   self.assertEqual(read_route(path,'','POST',art={})[0],'403 Forbidden')
+   self.assertEqual(read_route(path,'project=other/repo','GET',art={})[0],'403 Forbidden')
+  row=dict(id='library-receipt',package_sha256='a'*64,receipt_only=True)
+  snap=dict(project=PROJECT,library_receipts=[row])
+  self.assertEqual(captured_receipts([],snap),[row])
+  self.assertEqual(captured_receipts([dict(package_sha256='a'*64)],snap),[])
+  self.assertEqual(captured_receipts([],dict(snap,project='other/repo')),[])

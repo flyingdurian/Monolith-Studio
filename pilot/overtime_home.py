@@ -3,7 +3,7 @@ import json,re,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timezone
 from pathlib import Path
-from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID,merge_captured
+from overtime_assets import REGISTRY,registry_at,preview,HEX40,ID,merge_captured,captured_receipts,CACHE
 ROOT=Path(__file__).resolve().parent
 PROJECT='flyingdurian/Overtime-Restaurant'
 ROLES=["lead-developer","art-director","technical-artist","gameplay-designer","ui-ux-designer","environment-equipment-artist","food-character-artist","audio-director","qa-simulation"]
@@ -28,10 +28,27 @@ def refresh(fetch=read_public,since=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         rows=list(pool.map(lambda p:fetch(base+p),paths))
     if not all(isinstance(r,str) and 0<len(r.encode('utf-8'))<=(524288 if p=='STATUS.md' else 65536) for p,r in zip(paths,rows)): raise ValueError('Invalid checkpoint')
-    assets=merge_captured(registry_at(fetch,sha),seed())
-    return dict(assets=assets,project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
+    snapshot=seed();assets=merge_captured(registry_at(fetch,sha),snapshot)
+    receipts=captured_receipts(assets,snapshot)
+    return dict(assets=assets,library_receipts=receipts,project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
+MOTION_PINS={
+ 'lead-developer.png':'584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506',
+ 'creative-director.png':'d11c7e6538c60bb6a827e15c5aa0f22c2996386d532e5a68c82d675a13f06cfa',
+ 'lead-developer-ambient.png':'ea64c5a5bc832406f31852050191866d8be185ecd85e0074c63e61e2e67465a1',
+ 'art-director-ambient.png':'2beb1c3306b43156ed2d4238d25342c068f74e0bb7727b267cc076432d48e260',
+ 'creative-director-ambient.png':'fadbba827711b2089d42ffd3b7fd384570f22893fd5f8d33e03d498335a19805'}
+def motion_asset(key,art,cache=CACHE):
+    """Private review candidates, only over the identical master and original Art neutral."""
+    import hashlib
+    if key not in MOTION_PINS or not isinstance(art,dict) or hashlib.sha256(art.get('base.png',b'')).hexdigest()!='920be6454fd5b2006fb2c3d0382a785c40b8e9eb55194f3bb88ddadc6a2b910f':return None
+    if key.startswith('art-director-') and hashlib.sha256(art.get('art-director.png',b'')).hexdigest()!='b1f13845889a7711a4fac52fbc61149759d184adb8302e36249f9ebf7c4e0b34':return None
+    try:
+        with (cache/MOTION_PINS[key]).open('rb') as f:data=f.read(131073)
+    except OSError:return None
+    if len(data)>131072 or not data.startswith(b'\x89PNG\r\n\x1a\n') or hashlib.sha256(data).hexdigest()!=MOTION_PINS[key]:return None
+    return data
 def read_route(path,query,method,reader_factory=None,art=None):
-    images={'/overtime-art/'+k+'.png' for k in ('base','art-director','gameplay-designer','audio-director','qa-simulation')}
+    images={'/overtime-art/'+k+'.png' for k in ('base','art-director','gameplay-designer','audio-director','qa-simulation')}|{'/overtime-art/'+k for k in MOTION_PINS}
     if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/api/overtime/image') and path not in images:return None
     from urllib.parse import parse_qs
     try:
@@ -50,7 +67,7 @@ def read_route(path,query,method,reader_factory=None,art=None):
     if path=='/overtime':return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
     if path in images:
         key=path.removeprefix('/overtime-art/')
-        data=art.get(key) if isinstance(art,dict) else art if key=='base.png' else None
+        data=motion_asset(key,art) if key in MOTION_PINS else art.get(key) if isinstance(art,dict) else art if key=='base.png' else None
         return ('200 OK','image/png',data) if data else ('404 Not Found','application/json',b'{"error":"Shared artwork unavailable"}')
     if path=='/api/overtime':
         obj=seed();obj['historical']=True;obj['source']='Historical onboarding snapshot; awaiting authenticated refresh'
