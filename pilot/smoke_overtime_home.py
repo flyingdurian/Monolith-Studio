@@ -16,9 +16,11 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch();ctx=browser.new_context(permissions=['clipboard-read','clipboard-write'])
   ctx.route('https://chatgpt.com/**',lambda r:r.fulfill(status=200,body='Synthetic private conversation only'))
-  page=ctx.new_page();page.goto('http://127.0.0.1:'+str(server.server_port)+'/overtime')
+  page=ctx.new_page();page.route('**/overtime-art/*.png',lambda r:r.fulfill(status=200,content_type='image/png',body=__import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW2QAAAAASUVORK5CYII=')));page.goto('http://127.0.0.1:'+str(server.server_port)+'/overtime')
   expect(page.locator('.station')).to_have_count(9)
   expect(page.locator('.bay')).to_have_count(10)
+  expect(page.locator('#crew img')).to_have_count(4)
+  expect(page.locator('#crew img[data-role=art-director]')).to_have_attribute('src','/overtime-art/art-director.png')
   expect(page.locator('.bay[data-state=unknown]').first).to_be_visible()
   expect(page.locator('#hqImage')).to_have_attribute('src','/overtime-art/base.png')
   expect(page.locator('#auto')).to_have_attribute('aria-pressed','true')

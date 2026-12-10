@@ -97,6 +97,26 @@ class ReadOnlyGitHub:
         if not 0<len(content)<=limit:raise ValueError('Checkpoint size')
         return content if blob else content.decode('utf-8')
 
+# Shared visual role avatars, not game art or evidence of actual specialist activity.
+# Only the exact neutral assets from the existing immutable stage are mounted.
+OVERTIME_AVATARS={'art-director':('lower-2','art',[455,573,260,151],[35,28,180,123]),
+                 'gameplay-designer':('upper-2','gameplay',[455,267,260,170],[35,28,195,142]),
+                 'audio-director':('lower-3','audio',[736,573,258,151],[35,28,193,123]),
+                 'qa-simulation':('lower-5','qa',[1295,573,270,151],[35,28,205,123])}
+def overtime_artwork(review):
+    result={'base.png':review.files['approved-base']}
+    stage=review.public['stage']['bays']
+    for role,(bay,source_role,rect,insert) in OVERTIME_AVATARS.items():
+        row=stage[bay]
+        if row['role']!=source_role or row['rect']!=rect or row['insert']!=insert or not row['character']:raise ValueError('Shared role avatar binding mismatch')
+        neutral=row['states']['neutral']
+        expected='stage-'+bay+'-state-neutral'
+        if neutral['asset']!=expected or neutral['size']!=insert[2:]:raise ValueError('Shared role avatar asset mismatch')
+        data=review.files[expected]
+        if hashlib.sha256(data).hexdigest()!=neutral['sha256']:raise ValueError('Shared role avatar integrity')
+        result[role+'.png']=data
+    return result
+
 def create_hosted(private_root,origin,secret,store,fetch_factory=None,*,life_review_root=None):
     review,hq,catalog,seed_data=pinned_runtime(private_root)
     # Explicit local review mount only. Existing deployment factory stays disabled.
@@ -115,7 +135,7 @@ def create_hosted(private_root,origin,secret,store,fetch_factory=None,*,life_rev
         app=create_app(e,office={hq.project:hq},offline=True,default_project=MONOLITH,room_catalogs={catalog.project:catalog},
             master02_review=review,director_sync=fetch is not None,hosted_origin=o,request_nonce=n,**({'fetch':fetch} if fetch else {}))
         return wrap(app,e,review,n,fetch,hq=hq)
-    return HostedApplication(origin,secret,REPOS,store,seed,build,overtime_reader=(lambda:getattr(fetch_factory(),'overtime_read',None)) if fetch_factory else None,overtime_art=review.files['approved-base'],life_review=life)
+    return HostedApplication(origin,secret,REPOS,store,seed,build,overtime_reader=(lambda:getattr(fetch_factory(),'overtime_read',None)) if fetch_factory else None,overtime_art=overtime_artwork(review),life_review=life)
 
 def application_from_env():
     """Fail closed if any required deployment binding is missing."""

@@ -95,3 +95,23 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(read_route('/api/overtime/image',q,'POST',lambda:f)[0],'403 Forbidden')
   self.assertEqual(read_route('/api/overtime/image',q,'GET',lambda:lambda u:reg if u.endswith('.json') else raw+b'x')[0],'404 Not Found')
   with self.assertRaises(ValueError):project_registry(json.dumps({'entries':[{'id':'sample'},{'id':'sample'}]}))
+
+ def test_shared_role_avatar_routes(self):
+  data={'base.png':b'base','art-director.png':b'neutral'}
+  self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=data),('200 OK','image/png',b'neutral'))
+  self.assertEqual(read_route('/overtime-art/qa-simulation.png','','GET',art=data)[0],'404 Not Found')
+  self.assertEqual(read_route('/overtime-art/art-director.png','project=other/repo','GET',art=data)[0],'403 Forbidden')
+  self.assertEqual(read_route('/overtime-art/art-director.png','','POST',art=data)[0],'403 Forbidden')
+  self.assertIsNone(read_route('/overtime-art/unregistered.png','','GET',art=data))
+ def test_shared_avatar_exact_binding(self):
+  import hashlib
+  from types import SimpleNamespace
+  from hosted_entry import OVERTIME_AVATARS,overtime_artwork
+  files={'approved-base':b'base'};bays={}
+  for role,(bay,source_role,rect,insert) in OVERTIME_AVATARS.items():
+   key='stage-'+bay+'-state-neutral';raw=role.encode();files[key]=raw
+   bays[bay]=dict(role=source_role,rect=rect,insert=insert,character=role,states={'neutral':dict(asset=key,size=insert[2:],sha256=hashlib.sha256(raw).hexdigest())})
+  review=SimpleNamespace(files=files,public={'stage':{'bays':bays}})
+  self.assertEqual(set(overtime_artwork(review)),{'base.png'}|{k+'.png' for k in OVERTIME_AVATARS})
+  bays['lower-2']['role']='wrong-role'
+  with self.assertRaises(ValueError):overtime_artwork(review)

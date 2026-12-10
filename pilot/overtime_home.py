@@ -31,7 +31,8 @@ def refresh(fetch=read_public,since=None):
     assets=registry_at(fetch,sha)
     return dict(assets=assets,project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
 def read_route(path,query,method,reader_factory=None,art=None):
-    if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/overtime-art/base.png','/api/overtime/image'): return None
+    images={'/overtime-art/'+k+'.png' for k in ('base','art-director','gameplay-designer','audio-director','qa-simulation')}
+    if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/api/overtime/image') and path not in images:return None
     from urllib.parse import parse_qs
     try:
         q=parse_qs(query,keep_blank_values=True,max_num_fields=64);scopes=q.get('project',[]);since=q.get('since',[])
@@ -48,8 +49,10 @@ def read_route(path,query,method,reader_factory=None,art=None):
             mime,data=preview(fetch,sha[0],key[0],int(index[0]));return '200 OK',mime,data
         except Exception:return '404 Not Found','application/json',b'{"error":"Registered preview unavailable"}'
     if path=='/overtime':return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
-    if path=='/overtime-art/base.png':
-        return ('200 OK','image/png',art) if art else ('404 Not Found','application/json',b'{"error":"Shared artwork unavailable"}')
+    if path in images:
+        key=path.removeprefix('/overtime-art/')
+        data=art.get(key) if isinstance(art,dict) else art if key=='base.png' else None
+        return ('200 OK','image/png',data) if data else ('404 Not Found','application/json',b'{"error":"Shared artwork unavailable"}')
     if path=='/api/overtime':
         obj=seed();obj['historical']=True;obj['source']='Historical onboarding snapshot; awaiting authenticated refresh'
         return '200 OK','application/json',json.dumps(obj,ensure_ascii=False).encode()
