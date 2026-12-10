@@ -11,7 +11,9 @@ MAX_IMAGE=2*1024*1024
 EXTENSIONS=r'\.(png|jpe?g|webp|wav|ogg|flac|mp3)$'
 CACHE=Path(__file__).resolve().parent/'overtime_media_cache'
 # Exact rejected roster packages and incomplete replacement review; no promotion to game gallery.
-INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4','d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439'))
+INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4','d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439','197e3d2129183c70efcb2cf06166d7f6e99e61beb7e6af1d926136c6a7299721'))
+# MOTION-06 revision hold: exact rendered animations only, not shared approved neutral references.
+HELD_MOTION_MEDIA=frozenset(('12e9c3513c8fffc885349a8c172ef7589170629436c3fd75cbd2f887dbb9bdb2','6bf6adf96a8d85055e5645f6ea4c1d4418bda2663d0193654b672a89408cbdd4','deb6b83f6c92f033377abd3fe53695e536540bed40eecbd073bdc3a44813498e','1a81fc5ef367f287ef3c691a4480797427c23af8d576a1345cdfc88ccacc77fc','300b3f0d266d5003409097f132c1037d542e1dc875ed7ee2b638c8b7cbaf2aee','0793f11bd8fa9a390714b9d7a48bae1c3dfbd8071930b6a16e647b046fd22072','8577e23d96f4eb17ca2ad87a39a489b7900ef6c2c5388b0cb5270d9ecea9c784','ea8bd798a7f0af9c9655ff8284f17098c0e5c55b1826240c83406216594f0437','c6d7cb836186efe9a038a19ee6ed31716ce058e87179c0cd6b49e0ceccc8d478','62ecb10efc096aabde7c3e2fe978db56aef56aef825aa155bb1925daabd228ca','8d13378c663fadc191c7e382c1c02b8fcc131dcbc27c699a3ca33675c32a12d4','86179682804c042f9a4ec5df2e83be3d358a28165ee2069cf2602cb171859a87','cc1da4cbc62c94d57d019a6a50b18c5e00f49000e9de84b0afe43af9d62c1b01','41b63d33476fe2b79fda9132a5aeb5316da416037710fde066d7ed3288a73bb7','d5de30177273b73a155b66891766d0cf23dc4e881fd36bded30bd66342db2690','d7c4c7e627f384b6881d3a24d15697bbff31bb492d4c491bbac8f408d9d13010'))
 def hex_value(value,pattern):return isinstance(value,str) and bool(pattern.fullmatch(value))
 # Exact independently verified PILOT-06 captured media ledger; no new captured derivative
 # is eligible until its member/archive lineage has been reviewed and pinned here.
@@ -41,6 +43,7 @@ CAPTURED_LINEAGE={
 }
 def eligible_member(row,f):
     if not isinstance(f,dict):return False
+    if any(isinstance(f.get(k),str) and f[k] in HELD_MOTION_MEDIA for k in ('sha256','source_sha256')):return False
     archive=f.get('archive_sha256')
     if archive is not None and (not hex_value(archive,HEX64) or archive in INELIGIBLE_PACKAGES):return False
     if f.get('storage')!='archive-preview':return not row.get('receipt_only')

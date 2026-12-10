@@ -188,7 +188,13 @@ class OvertimeHome(unittest.TestCase):
   # Canonical ID wins even for a different package; duplicate receipt IDs/packages fail closed.
   self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
-  from overtime_assets import INELIGIBLE_PACKAGES,eligible_rows
+  from overtime_assets import INELIGIBLE_PACKAGES,HELD_MOTION_MEDIA,eligible_rows
+  self.assertEqual(len(HELD_MOTION_MEDIA),16)
+  self.assertIn('197e3d2129183c70efcb2cf06166d7f6e99e61beb7e6af1d926136c6a7299721',INELIGIBLE_PACKAGES)
+  for held in HELD_MOTION_MEDIA:
+   for field in ('sha256','source_sha256'):
+    self.assertEqual(eligible_rows([dict(id='renamed-motion',images=[{field:held}])])[0]['images'],[])
+  self.assertEqual(eligible_rows([dict(id='approved-neutral',images=[dict(sha256='584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506')])])[0]['images'][0]['sha256'],'584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506')
   valid=dict(index=900,name='review.jpg',storage='archive-preview',archive_sha256='a'*64,source_sha256='d'*64,preview_commit='b'*40,sha256='e'*64,blob='f'*40,bytes=10)
   from unittest.mock import patch
   pin=patch('overtime_assets.CAPTURED_MEDIA_PINS',{(row['id'],'review.jpg'):('e'*64,'f'*40,10,'d'*64,'a'*64)});pin.start();self.addCleanup(pin.stop)
