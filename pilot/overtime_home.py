@@ -34,6 +34,22 @@ def refresh(fetch=read_public,since=None):
     snapshot=seed();assets=merge_captured(registry_at(fetch,sha),snapshot)
     receipts=captured_receipts(assets,snapshot)
     return dict(assets=assets,library_receipts=receipts,project=PROJECT,commit=sha,captured=datetime.now(timezone.utc).isoformat(),source='GitHub main · authenticated pinned checkpoint',status=rows[0],baseline=rows[1],roles=[dict(id=i,name=n,checkpoint=v) for i,n,v in zip(ROLES,NAMES,rows[2:])])
+# Positive byte authorization for the exact existing Master03 and four stage-native actors.
+# Adding a new role requires separate source/identity/state-set review and Director decision.
+STAGE_PINS={
+ 'base.png':'920be6454fd5b2006fb2c3d0382a785c40b8e9eb55194f3bb88ddadc6a2b910f',
+ 'art-director.png':'b1f13845889a7711a4fac52fbc61149759d184adb8302e36249f9ebf7c4e0b34',
+ 'gameplay-designer.png':'b35a6cbd38314437894a6d6424da5a9a6b5dfea052b84d9a9bddf670822b4705',
+ 'audio-director.png':'4b68aca08e3ba098166da59e10d8ea5dbe5beb08a1733d4e7cdfb5f4ead9b60c',
+ 'qa-simulation.png':'f1f4df96db4ce1653c07d144ab75742d492b3811c3eb1eacdfb1f16cde007644'}
+def stage_asset(key,art):
+    import hashlib
+    if key not in STAGE_PINS:return None
+    base=art.get('base.png') if isinstance(art,dict) else art
+    if not isinstance(base,bytes) or hashlib.sha256(base).hexdigest()!=STAGE_PINS['base.png']:return None
+    data=base if key=='base.png' else art.get(key) if isinstance(art,dict) else None
+    if not isinstance(data,bytes) or hashlib.sha256(data).hexdigest()!=STAGE_PINS[key]:return None
+    return data
 MOTION_PINS={
  'lead-developer.png':'584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506',
  'creative-director.png':'d11c7e6538c60bb6a827e15c5aa0f22c2996386d532e5a68c82d675a13f06cfa',
@@ -43,15 +59,15 @@ MOTION_PINS={
 def motion_asset(key,art,cache=CACHE):
     """Private review candidates, only over the identical master and original Art neutral."""
     import hashlib
-    if key not in MOTION_PINS or not isinstance(art,dict) or hashlib.sha256(art.get('base.png',b'')).hexdigest()!='920be6454fd5b2006fb2c3d0382a785c40b8e9eb55194f3bb88ddadc6a2b910f':return None
-    if key.startswith('art-director-') and hashlib.sha256(art.get('art-director.png',b'')).hexdigest()!='b1f13845889a7711a4fac52fbc61149759d184adb8302e36249f9ebf7c4e0b34':return None
+    if key not in MOTION_PINS or not isinstance(art,dict) or stage_asset('base.png',art) is None:return None
+    if key.startswith('art-director-') and stage_asset('art-director.png',art) is None:return None
     try:
         with (cache/MOTION_PINS[key]).open('rb') as f:data=f.read(131073)
     except OSError:return None
     if len(data)>131072 or not data.startswith(b'\x89PNG\r\n\x1a\n') or hashlib.sha256(data).hexdigest()!=MOTION_PINS[key]:return None
     return data
 def read_route(path,query,method,reader_factory=None,art=None):
-    images={'/overtime-art/'+k+'.png' for k in ('base','art-director','gameplay-designer','audio-director','qa-simulation')}|{'/overtime-art/'+k for k in MOTION_PINS}
+    images={'/overtime-art/'+k for k in (*STAGE_PINS,*MOTION_PINS)}
     if path not in ('/overtime','/api/overtime','/api/overtime/refresh','/api/overtime/image') and path not in images:return None
     from urllib.parse import parse_qs
     try:
@@ -70,7 +86,7 @@ def read_route(path,query,method,reader_factory=None,art=None):
     if path=='/overtime':return '200 OK','text/html; charset=utf-8',(ROOT/'overtime_home.html').read_bytes()
     if path in images:
         key=path.removeprefix('/overtime-art/')
-        data=motion_asset(key,art) if key in MOTION_PINS else art.get(key) if isinstance(art,dict) else art if key=='base.png' else None
+        data=motion_asset(key,art) if key in MOTION_PINS else stage_asset(key,art)
         return ('200 OK','image/png',data) if data else ('404 Not Found','application/json',b'{"error":"Shared artwork unavailable"}')
     if path=='/api/overtime':
         obj=seed();obj['historical']=True;obj['source']='Historical onboarding snapshot; awaiting authenticated refresh'

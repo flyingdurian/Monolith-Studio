@@ -11,7 +11,7 @@ MAX_IMAGE=2*1024*1024
 EXTENSIONS=r'\.(png|jpe?g|webp|wav|ogg|flac|mp3)$'
 CACHE=Path(__file__).resolve().parent/'overtime_media_cache'
 # Exact rejected roster packages and incomplete replacement review; no promotion to game gallery.
-INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4'))
+INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4','d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439'))
 def eligible_rows(rows):
     return [dict(r,images=[f for f in r.get('images',[]) if f.get('archive_sha256') not in INELIGIBLE_PACKAGES]) for r in rows if isinstance(r,dict) and r.get('package_sha256') not in INELIGIBLE_PACKAGES]
 def timestamp(value):

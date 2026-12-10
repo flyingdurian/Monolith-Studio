@@ -45,7 +45,7 @@ class OvertimeHome(unittest.TestCase):
    self.assertEqual(read_route(path,'foo=bar','POST')[0],'403 Forbidden')
 
  def test_art_and_conditional_refresh(self):
-  art=b'approved fixture image';self.assertEqual(read_route('/overtime-art/base.png','','GET',art=art),('200 OK','image/png',art))
+  art=b'approved fixture image';self.assertEqual(read_route('/overtime-art/base.png','','GET',art=art)[0],'404 Not Found')
   self.assertEqual(read_route('/overtime-art/base.png','project=other/repo','GET',art=art)[0],'403 Forbidden')
   self.assertEqual(read_route('/overtime-art/base.png','','POST',art=art)[0],'403 Forbidden')
   self.assertEqual(read_route('/overtime-art/base.png','','GET')[0],'404 Not Found')
@@ -98,7 +98,16 @@ class OvertimeHome(unittest.TestCase):
 
  def test_shared_role_avatar_routes(self):
   data={'base.png':b'base','art-director.png':b'neutral'}
-  self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=data),('200 OK','image/png',b'neutral'))
+  self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=data)[0],'404 Not Found')
+  import hashlib
+  from unittest.mock import patch
+  with patch('overtime_home.STAGE_PINS',{'base.png':hashlib.sha256(b'base').hexdigest(),'art-director.png':hashlib.sha256(b'neutral').hexdigest()}):
+   self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=data),('200 OK','image/png',b'neutral'))
+   self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=dict(data,**{'art-director.png':b'renamed rejected'}))[0],'404 Not Found')
+   self.assertEqual(read_route('/overtime-art/art-director.png','','GET',art=dict(data,**{'base.png':b'wrong stage'}))[0],'404 Not Found')
+  for role in ('technical-artist','ui-ux-designer','environment-equipment-artist','food-character-artist'):
+   for suffix in ('.png','-ambient.png'):
+    self.assertIsNone(read_route('/overtime-art/'+role+suffix,'','GET',art={role+suffix:b'unaccepted'}))
   self.assertEqual(read_route('/overtime-art/qa-simulation.png','','GET',art=data)[0],'404 Not Found')
   self.assertEqual(read_route('/overtime-art/art-director.png','project=other/repo','GET',art=data)[0],'403 Forbidden')
   self.assertEqual(read_route('/overtime-art/art-director.png','','POST',art=data)[0],'403 Forbidden')

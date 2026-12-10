@@ -1,0 +1,7 @@
+# LIFE-05B positive avatar authorization
+
+Director rejection #7589819159 remains binding. Exact ART-05B cumulative package d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439 is incomplete and ineligible for runtime/gallery promotion. Three new identities, three of twenty states, zero complete sets. No rejected derivatives or low-quality fallback.
+
+PILOT-07 has six existing avatars and three ambient loops. The Overtime read route now positively pins Master03 and all four stage-native neutral bytes; existing two cached neutral and three cached ambient bytes retain exact SHA256 pins. Unknown or altered bytes under a known role name fail closed. This is runtime byte authorization, not a perceptual derivative detector. No new avatar route or motion role is authorized here. Future expansion requires explicit Director acceptance of exact identity/source lineage, all five expression states, geometry/masks, independent QA, and a new explicit per-role byte allowlist. Never infer acceptance from a package digest or a role ID.
+
+Three MOTION-04 ambient candidates may be reviewed offline, not automatically promoted. Two thinking clips require one-shot scheduling and activity separation; three alternate Art gestures require neutral transitions. No typing claim. Do not publish private bytes or change the operational preview before CI and review.
