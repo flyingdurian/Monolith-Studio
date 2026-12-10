@@ -56,11 +56,19 @@ MOTION_PINS={
  'lead-developer-ambient.png':'ea64c5a5bc832406f31852050191866d8be185ecd85e0074c63e61e2e67465a1',
  'art-director-ambient.png':'2beb1c3306b43156ed2d4238d25342c068f74e0bb7727b267cc076432d48e260',
  'creative-director-ambient.png':'fadbba827711b2089d42ffd3b7fd384570f22893fd5f8d33e03d498335a19805'}
+# Creative Director approved exact MOTION-04 ambient and MOTION-05 manual gestures.
+MOTION_ROLES={'audio-director-ambient.png':'audio-director','gameplay-designer-ambient.png':'gameplay-designer','qa-simulation-ambient.png':'qa-simulation','art-director-ambient.png':'art-director','lead-developer-ambient.png':'lead-developer','creative-director-ambient.png':'creative-director','gesture-art-consider.png':'art-director','gesture-art-explain-transition.png':'art-director','gesture-audio-acknowledge.png':'audio-director','gesture-director-posture-reset.png':'creative-director','gesture-gameplay-explain.png':'gameplay-designer','gesture-lead-shoulder-reset.png':'lead-developer','gesture-qa-acknowledge.png':'qa-simulation'}
+MOTION_PINS.update({'audio-director-ambient.png':'e4012c29618a67828b8409f9e3a16039f846b7e4cf67b9c57a52682c93a95cab','gameplay-designer-ambient.png':'5896ab8bbbf68a5b32940d0eda8c257a8fa843c298d03266cc6dde41bab7c029','qa-simulation-ambient.png':'80c53c5ac79cda816736e9e20916b4e1b886212335d11489e1f43f4e89792bfb','gesture-art-consider.png':'fd715f8026a0ccfefbbb06397d809436190c2b033f1d2cfe9b04925230dadaed','gesture-art-explain-transition.png':'63bff8c3f879067bd25f1210ebf568f5cf3239dde6207e7f87f56bb92a93c20d','gesture-audio-acknowledge.png':'c9882919175dec08cf3e4abf81a202f868fc082f967a66d8505b9988e292e972','gesture-director-posture-reset.png':'15238ebb1c858708e736d4c7a55f27e56aeda520ce4150b92f76ca5131cc80c2','gesture-gameplay-explain.png':'3915028a3b2aca8345156bf3bdd7167132a7d8d058cf8e6c9d492187bb2ce81f','gesture-lead-shoulder-reset.png':'4ce6f5f94cc413cd91cf5db6dbe0d555ddff8acd45ab896a9136877ed86fbc68','gesture-qa-acknowledge.png':'91b09fe1683dd0a3180e45953a8ea9190c16ee606320def4576b70050f640b95'})
 def motion_asset(key,art,cache=CACHE):
     """Private review candidates, only over the identical master and original Art neutral."""
     import hashlib
     if key not in MOTION_PINS or not isinstance(art,dict) or stage_asset('base.png',art) is None:return None
-    if key.startswith('art-director-') and stage_asset('art-director.png',art) is None:return None
+    role=MOTION_ROLES.get(key)
+    if role:
+        neutral=role+'.png'
+        if neutral in STAGE_PINS:
+            if stage_asset(neutral,art) is None:return None
+        elif motion_asset(neutral,art,cache) is None:return None
     try:
         with (cache/MOTION_PINS[key]).open('rb') as f:data=f.read(131073)
     except OSError:return None

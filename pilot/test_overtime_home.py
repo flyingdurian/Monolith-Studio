@@ -149,6 +149,7 @@ class OvertimeHome(unittest.TestCase):
   snap=dict(project=PROJECT,commit=sha,assets=[old])
   def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
   self.assertEqual(merge_captured([row()],snap)[0]['images'],[media])
+  self.assertEqual(merge_captured([row()],dict(snap,assets=[dict(old,images=[dict(media,source_sha256=None)])]))[0]['images'],[])
   self.assertEqual(merge_captured([row('e'*64)],snap)[0]['images'],[])
   self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['images'],[])
   self.assertEqual(merge_captured([row(source='f'*40)],snap)[0]['registered_at'],old['registered_at'])
@@ -177,6 +178,11 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
   from overtime_assets import INELIGIBLE_PACKAGES,eligible_rows
+  valid=dict(index=900,storage='archive-preview',archive_sha256='a'*64,source_sha256='d'*64,preview_commit='b'*40)
+  bound=dict(row,source_commit='c'*40,images=[valid,dict(valid,archive_sha256='e'*64),dict(valid,source_sha256=None),dict(valid,preview_commit=None)])
+  self.assertEqual(captured_receipts([],dict(snap,library_receipts=[bound]))[0]['images'],[valid])
+  from overtime_assets import project_registry
+  blocked=next(iter(INELIGIBLE_PACKAGES));reg=dict(entries=[dict(id='sample',files=[dict(path='studio/a.png',archive_sha256=blocked)])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
   for digest in INELIGIBLE_PACKAGES:
    self.assertEqual(eligible_rows([dict(row,package_sha256=digest)]),[])
    self.assertEqual(captured_receipts([],dict(snap,library_receipts=[dict(row,package_sha256=digest)])),[])

@@ -12,8 +12,17 @@ EXTENSIONS=r'\.(png|jpe?g|webp|wav|ogg|flac|mp3)$'
 CACHE=Path(__file__).resolve().parent/'overtime_media_cache'
 # Exact rejected roster packages and incomplete replacement review; no promotion to game gallery.
 INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4','d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439'))
+def hex_value(value,pattern):return isinstance(value,str) and bool(pattern.fullmatch(value))
+def eligible_member(row,f):
+    if not isinstance(f,dict) or f.get('archive_sha256') in INELIGIBLE_PACKAGES:return False
+    if f.get('storage')!='archive-preview':return not row.get('receipt_only')
+    # Captured derivatives require exact package/member/commit provenance.
+    pack=row.get('package_sha256')
+    return (hex_value(pack,HEX64) and f.get('archive_sha256')==pack and
+            hex_value(f.get('source_sha256'),HEX64) and hex_value(f.get('preview_commit'),HEX40) and
+            hex_value(row.get('source_commit'),HEX40))
 def eligible_rows(rows):
-    return [dict(r,images=[f for f in r.get('images',[]) if f.get('archive_sha256') not in INELIGIBLE_PACKAGES]) for r in rows if isinstance(r,dict) and r.get('package_sha256') not in INELIGIBLE_PACKAGES]
+    return [dict(r,images=[f for f in r.get('images',[]) if eligible_member(r,f)]) for r in rows if isinstance(r,dict) and r.get('package_sha256') not in INELIGIBLE_PACKAGES]
 def timestamp(value):
     if not isinstance(value,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})',value):return None
     try:return datetime.fromisoformat(value.replace('Z','+00:00')).astimezone(timezone.utc).isoformat()
@@ -42,7 +51,7 @@ def project_registry(raw):
             valid_hash=isinstance(digest,str) and HEX64.fullmatch(digest)
             valid_path=path.startswith('studio/') and all(p not in ('','.','..') for p in path.split('/')) and '\\' not in path
             published=(f.get('storage')=='published-repo' and type(size) is int and 0<size<=MAX_IMAGE and valid_hash and valid_path and isinstance(blob,str) and HEX40.fullmatch(blob) and isinstance(ref,str) and HEX40.fullmatch(ref))
-            images.append(dict(index=i,name=path.split('/')[-1],media='audio' if re.search(r'\.(wav|ogg|flac|mp3)$',path,re.I) else 'image',storage='repo-image' if published else 'not-inline',bytes=size if type(size) is int else None,sha256=digest if valid_hash else None,blob=blob if published else None,ref=ref if published else None))
+            images.append(dict(index=i,name=path.split('/')[-1],media='audio' if re.search(r'\.(wav|ogg|flac|mp3)$',path,re.I) else 'image',storage='repo-image' if published else 'not-inline',bytes=size if type(size) is int else None,sha256=digest if valid_hash else None,blob=blob if published else None,ref=ref if published else None,archive_sha256=f.get('archive_sha256') or f.get('archiveSha256')))
         def field(k,n=1000):
             v=row.get(k);return v[:n] if isinstance(v,str) else ''
         pr=row.get('pullRequest');pack=row.get('package');lib=pack.get('path') if isinstance(pack,dict) else None
@@ -67,7 +76,7 @@ def merge_captured(rows,snapshot):
             if f.get('storage')!='archive-preview' or type(f.get('index')) is not int or not 900<=f['index']<=999:continue
             exact_package=bool(row.get('package_sha256') and row['package_sha256']==prev.get('package_sha256')==f.get('archive_sha256'))
             exact_member=f.get('source_sha256') in current_hashes and isinstance(f.get('source_sha256'),str) and HEX64.fullmatch(f['source_sha256'])
-            if (exact_package or exact_member) and f.get('archive_sha256') not in INELIGIBLE_PACKAGES and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
+            if exact_package and eligible_member(row,f) and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
     return rows
 def captured_receipts(rows,snapshot):
     """Library receipts are captured review evidence, never canonical registration."""
@@ -98,7 +107,7 @@ def preview(fetch,sha,key,index,*,snapshot=None,cache=CACHE):
     else:
         if not callable(fetch):raise ValueError('Private reader unavailable')
         rows=merge_captured(registry_at(fetch,sha),snapshot)
-    matches=[f for r in eligible_rows(rows) if r['id']==key for f in r['images'] if f['index']==index and f['storage'] in ('repo-image','archive-preview')]
+    matches=[f for r in eligible_rows(rows) if r['id']==key for f in r['images'] if f['index']==index and f['storage'] in ('repo-image','archive-preview') and (f['storage']!='archive-preview' or f.get('preview_commit')==sha)]
     if len(matches)!=1:raise ValueError('Media not eligible')
     f=matches[0]
     if not isinstance(f.get('blob'),str) or not HEX40.fullmatch(f['blob']) or not isinstance(f.get('sha256'),str) or not HEX64.fullmatch(f['sha256']) or type(f.get('bytes')) is not int or not 0<f['bytes']<=MAX_IMAGE:raise ValueError('Media metadata')
