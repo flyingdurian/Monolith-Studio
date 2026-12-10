@@ -13,14 +13,29 @@ CACHE=Path(__file__).resolve().parent/'overtime_media_cache'
 # Exact rejected roster packages and incomplete replacement review; no promotion to game gallery.
 INELIGIBLE_PACKAGES=frozenset(('7634c809b273df20884f03bf33c2526497b1cc43df8a127101fc094839b27678','399af795462edfecb76a3019f21f50fdffdd1e0039e486a77982480ee88a1147','8b305a7bdf7515db3b65eae6b5fa630a39751706eb455dbc173d5573c8d082c4','d92b6a09a5d83db255446e0367a59d73dbf2849123fcf2ff472db23f3f95c439'))
 def hex_value(value,pattern):return isinstance(value,str) and bool(pattern.fullmatch(value))
+# Exact independently verified PILOT-06 captured media ledger; no new captured derivative
+# is eligible until its member/archive lineage has been reviewed and pinned here.
+CAPTURED_MEDIA_PINS={
+    ("kitchen.ad19.painted.review","AD19-kitchen.jpg"):("ee4a267e76ad02f6cdea78ec5dc9fbde59acff62a706d93b9175a461a527a56b","9f6ecbb2de2d87d31c9f6e38701564b4aa7cb6d5",81579,"3f7cd7ffb8de64eabf7ba8c2783066f0f1696c14bcfde27c053459cf1f6a5454","3cd5aaf4d2f009ac016f3cd07b431e44d110fbe852c5c39cec2a82538d726168"),
+    ("library.ee15.cart.visual","EE15-cart.jpg"):("17154d93589478078d1e18d3292311523ddaff67c48743b6372f6623057addce","25fa4f226047a3e3882d6988cf982c80983e5e1e",170843,"8521d225376316a367819d27272c0eec6e5da7a0c02e07ac7253690e11f9621f","49de27c9c071c2e93d448ecce85ca27a36ea192c68e90714614896c1a6dd0b11"),
+    ("review.ta17.ad18.three-row.painted-stage","TA17-three-rows.jpg"):("856b2d16d7559e42fdccf63c1e0101cdb68f0b97993c6505bfa81ee1c676cca6","187137043b741aa38f85e7e4e263ab914eb924da",90949,"fa63f88b1ac7b524aebc6a387c048cc782291ed55f22f5736f5d60c234e955d7","5caf2c3fe8bae9cbaa1f80faaece472c409bfa975a8a686d37f0d91d74d53214"),
+    ("review.fc13.ad18.front-row","FC13-character.jpg"):("c181a883375d2de6f6d3568b89a4966cfe8ba926b2115ecd66fcda87eb7e2dcd","b94d668a015ee676bddaea01f7e07c5bde2e61a2",90040,"95a6fc7c2a8c093436d66d7e7a58af0f0694ddc103031821dc15e4db4d1c12ea","7a8fc09f50e2817c3533662e1b6660de6210edf10ad1d88db28fe6f4c6ffd4c4"),
+    ("dining.ee14.ad18.painted-stage.review","EE14-occupied.jpg"):("24a6ee4b0cf1f298920a1f011b97a85a92be2adbfe975379824909403de55c89","7a63498fea8a268531c5e73192bf4f8616e6d184",191691,"f59d7df6b7ee5bf71604fd6fa8572b3c32b08accfac6685dd75a74a6bdf3e65f","8e426f6c09de4532f8983109f4654a168e87d9713512b2d5e2be6f21423dfdf4"),
+    ("cart.ee14.option-p.review","EE14-map.jpg"):("37c7d53f4339e8a3c9bb87d93c06e9cbd9db69e4fd3791cbac59fc5c0a58080a","f1cd403247ab7da4020c261d00d3fa8c4add2c8e",156059,"705e6e634403b281fe837f1a314e4c1c7d2fe7403f231c183e8e126e2261b828","63ce22a198d40ddeb9d8a6533af5e06b70ee231a4f83f1e03df0fb252a64a76b"),
+    ("dining.ad18.ad14.widened.plate","AD18-dining.jpg"):("94990c9faa336d76a5c5837afa8fbb993e055e37f8c8129720ce908553f02b02","06fe7156a5f667175ff6f27522ad4def788e85ff",171192,"ca475ca335d6c4b26a3a7811771ccfa83f8cb8cdb919ec094f392498b5c8f1ce",None),
+    ("review.ux15.ad18.plate-surface","UX15-interface.jpg"):("13aac51203754129faaf6016483c41aa766115f0b8d42895154655c6cc743ec0","08c363037ff2c0de979d6f2c6eec91ce3cf2bffa",119714,"54767593445ee2787340243abc32b830257de881518fab578ce09ab36ed12cbd",None),
+}
 def eligible_member(row,f):
     if not isinstance(f,dict) or f.get('archive_sha256') in INELIGIBLE_PACKAGES:return False
     if f.get('storage')!='archive-preview':return not row.get('receipt_only')
     # Captured derivatives require exact package/member/commit provenance.
     pack=row.get('package_sha256')
-    return (hex_value(pack,HEX64) and f.get('archive_sha256')==pack and
-            hex_value(f.get('source_sha256'),HEX64) and hex_value(f.get('preview_commit'),HEX40) and
-            hex_value(row.get('source_commit'),HEX40))
+    if not hex_value(f.get('preview_commit'),HEX40) or not hex_value(f.get('source_sha256'),HEX64):return False
+    key=(row.get('id'),f.get('name'))
+    if not all(isinstance(x,str) for x in key):return False
+    if CAPTURED_MEDIA_PINS.get(key)!=(f.get('sha256'),f.get('blob'),f.get('bytes'),f.get('source_sha256'),f.get('archive_sha256')):return False
+    if row.get('receipt_only'):return hex_value(pack,HEX64) and pack==f.get('archive_sha256')
+    return hex_value(row.get('source_commit'),HEX40)
 def eligible_rows(rows):
     return [dict(r,images=[f for f in r.get('images',[]) if eligible_member(r,f)]) for r in rows if isinstance(r,dict) and r.get('package_sha256') not in INELIGIBLE_PACKAGES]
 def timestamp(value):
@@ -76,7 +91,7 @@ def merge_captured(rows,snapshot):
             if f.get('storage')!='archive-preview' or type(f.get('index')) is not int or not 900<=f['index']<=999:continue
             exact_package=bool(row.get('package_sha256') and row['package_sha256']==prev.get('package_sha256')==f.get('archive_sha256'))
             exact_member=f.get('source_sha256') in current_hashes and isinstance(f.get('source_sha256'),str) and HEX64.fullmatch(f['source_sha256'])
-            if exact_package and eligible_member(row,f) and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
+            if (exact_package or exact_member) and eligible_member(row,f) and not any(x['index']==f['index'] for x in row['images']):row['images'].append(dict(f))
     return rows
 def captured_receipts(rows,snapshot):
     """Library receipts are captured review evidence, never canonical registration."""

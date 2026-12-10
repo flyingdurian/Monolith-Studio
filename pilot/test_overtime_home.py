@@ -145,6 +145,8 @@ class OvertimeHome(unittest.TestCase):
   from overtime_assets import merge_captured,preview
   sha='a'*40;raw=b'\xff\xd8\xfffixture';digest=hashlib.sha256(raw).hexdigest();blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
   media=dict(index=900,name='review.jpg',media='image',storage='archive-preview',sha256=digest,blob=blob,bytes=len(raw),archive_sha256='c'*64,source_sha256='d'*64,preview_commit=sha)
+  from unittest.mock import patch
+  pin=patch('overtime_assets.CAPTURED_MEDIA_PINS',{('sample','review.jpg'):(digest,blob,len(raw),'d'*64,'c'*64)});pin.start();self.addCleanup(pin.stop)
   old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,registered_at='2026-12-10T11:56:58Z',images=[media])
   snap=dict(project=PROJECT,commit=sha,assets=[old])
   def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
@@ -178,8 +180,10 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
   from overtime_assets import INELIGIBLE_PACKAGES,eligible_rows
-  valid=dict(index=900,storage='archive-preview',archive_sha256='a'*64,source_sha256='d'*64,preview_commit='b'*40)
-  bound=dict(row,source_commit='c'*40,images=[valid,dict(valid,archive_sha256='e'*64),dict(valid,source_sha256=None),dict(valid,preview_commit=None)])
+  valid=dict(index=900,name='review.jpg',storage='archive-preview',archive_sha256='a'*64,source_sha256='d'*64,preview_commit='b'*40,sha256='e'*64,blob='f'*40,bytes=10)
+  from unittest.mock import patch
+  pin=patch('overtime_assets.CAPTURED_MEDIA_PINS',{(row['id'],'review.jpg'):('e'*64,'f'*40,10,'d'*64,'a'*64)});pin.start();self.addCleanup(pin.stop)
+  bound=dict(row,source_commit='c'*40,images=[valid,dict(valid,archive_sha256='e'*64),dict(valid,source_sha256=None),dict(valid,preview_commit=None),dict(valid,sha256='0'*64)])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[bound]))[0]['images'],[valid])
   from overtime_assets import project_registry
   blocked=next(iter(INELIGIBLE_PACKAGES));reg=dict(entries=[dict(id='sample',files=[dict(path='studio/a.png',archive_sha256=blocked)])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
