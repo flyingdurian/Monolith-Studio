@@ -192,11 +192,14 @@ class OvertimeHome(unittest.TestCase):
   # Canonical ID wins even for a different package; duplicate receipt IDs/packages fail closed.
   self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
-  from overtime_assets import INELIGIBLE_PACKAGES,HELD_MOTION_MEDIA,eligible_rows
+  from overtime_assets import INELIGIBLE_PACKAGES,HELD_MOTION_MEDIA,HELD_ART_MEDIA,HELD_REVIEW_MEDIA,eligible_rows
   self.assertEqual(len(HELD_MOTION_MEDIA),64)
+  self.assertEqual(len(HELD_ART_MEDIA),56)
+  self.assertEqual(len(HELD_REVIEW_MEDIA),120)
+  self.assertIn('73a7d3371a9616f16212b5d87461b7ba04624d4d0b82d95506d9632ce4b87019',INELIGIBLE_PACKAGES)
   self.assertIn('a83fd4669c744cb0c66060c459f604ac945d0bcc8a67a8e76782100f8fe340f9',INELIGIBLE_PACKAGES)
   self.assertIn('197e3d2129183c70efcb2cf06166d7f6e99e61beb7e6af1d926136c6a7299721',INELIGIBLE_PACKAGES)
-  for held in HELD_MOTION_MEDIA:
+  for held in HELD_REVIEW_MEDIA:
    for field in ('sha256','source_sha256','sourceSha256'):
     self.assertEqual(eligible_rows([dict(id='renamed-motion',images=[{field:held}])])[0]['images'],[])
   self.assertEqual(eligible_rows([dict(id='approved-neutral',images=[dict(sha256='584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506')])])[0]['images'][0]['sha256'],'584d14450add417a4240890afa7bd5f751247e2ed6ff19093bd80de353d3d506')
@@ -209,7 +212,7 @@ class OvertimeHome(unittest.TestCase):
   captured=captured_receipts([],dict(snap,commit='b'*40,library_receipts=[bound]))[0];self.assertEqual(captured['images'],[dict(valid,source_member='source.png')]);self.assertNotIn('source_commit',captured)
   self.assertEqual(captured_receipts([],dict(snap,commit='f'*40,library_receipts=[bound]))[0]['images'],[])
   from overtime_assets import project_registry
-  for held in HELD_MOTION_MEDIA:
+  for held in HELD_REVIEW_MEDIA:
    for field in ('sha256','source_sha256','sourceSha256'):
     reg=dict(entries=[dict(id='renamed-frame',files=[dict(path='studio/renamed.png',**{field:held})])]);self.assertEqual(project_registry(json.dumps(reg))[0]['images'],[])
   for sources in (dict(source_sha256='a'*64,sourceSha256='b'*64),dict(sourceSha256={'bad':'shape'})):
