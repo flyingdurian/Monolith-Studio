@@ -152,7 +152,11 @@ class OvertimeHome(unittest.TestCase):
   old=dict(id='sample',source_commit='b'*40,package_sha256='c'*64,registered_at='2026-12-10T11:56:58Z',images=[media])
   snap=dict(project=PROJECT,commit=sha,assets=[old])
   def row(package='c'*64,source='b'*40):return dict(id='sample',source_commit=source,package_sha256=package,images=[])
-  self.assertEqual(merge_captured([row()],snap)[0]['images'],[media])
+  self.assertEqual(merge_captured([row()],snap)[0]['images'],[dict(media,source_member='source.png')])
+  from overtime_assets import eligible_rows
+  self.assertEqual(eligible_rows([old])[0]['images'],[dict(media,source_member='source.png')])
+  self.assertNotIn('source_member',media)
+  self.assertEqual(eligible_rows([dict(old,images=[dict(media,source_member='wrong.png')])])[0]['images'],[])
   from overtime_assets import eligible_member
   self.assertFalse(eligible_member(row(source='f'*40),media))
   self.assertFalse(eligible_member(row(package='e'*64),media))
@@ -189,7 +193,8 @@ class OvertimeHome(unittest.TestCase):
   self.assertEqual(captured_receipts([dict(id=row['id'],package_sha256='b'*64)],snap),[])
   self.assertEqual(captured_receipts([],dict(snap,library_receipts=[row,dict(row,package_sha256='b'*64),dict(row,id='other')])),[dict(row,images=[])])
   from overtime_assets import INELIGIBLE_PACKAGES,HELD_MOTION_MEDIA,eligible_rows
-  self.assertEqual(len(HELD_MOTION_MEDIA),55)
+  self.assertEqual(len(HELD_MOTION_MEDIA),64)
+  self.assertIn('a83fd4669c744cb0c66060c459f604ac945d0bcc8a67a8e76782100f8fe340f9',INELIGIBLE_PACKAGES)
   self.assertIn('197e3d2129183c70efcb2cf06166d7f6e99e61beb7e6af1d926136c6a7299721',INELIGIBLE_PACKAGES)
   for held in HELD_MOTION_MEDIA:
    for field in ('sha256','source_sha256','sourceSha256'):
@@ -201,7 +206,7 @@ class OvertimeHome(unittest.TestCase):
   lineage=patch('overtime_assets.CAPTURED_LINEAGE',{row['id']:(True,None,'source.png')});lineage.start();self.addCleanup(lineage.stop)
   capture=patch('overtime_assets.CAPTURE_SNAPSHOT','b'*40);capture.start();self.addCleanup(capture.stop)
   bound=dict(row,source_commit='c'*40,images=[valid,dict(valid,archive_sha256='e'*64),dict(valid,source_sha256=None),dict(valid,preview_commit=None),dict(valid,sha256='0'*64)])
-  captured=captured_receipts([],dict(snap,commit='b'*40,library_receipts=[bound]))[0];self.assertEqual(captured['images'],[valid]);self.assertNotIn('source_commit',captured)
+  captured=captured_receipts([],dict(snap,commit='b'*40,library_receipts=[bound]))[0];self.assertEqual(captured['images'],[dict(valid,source_member='source.png')]);self.assertNotIn('source_commit',captured)
   self.assertEqual(captured_receipts([],dict(snap,commit='f'*40,library_receipts=[bound]))[0]['images'],[])
   from overtime_assets import project_registry
   for held in HELD_MOTION_MEDIA:
